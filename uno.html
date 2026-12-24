@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>UNO</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap">
 <style>
 :root{--bg:#faf8f4;--fg:#26231f;--muted:#7a746b;--line:#d9d3c8;--card:#fff;--R:#d9372b;--Y:#e8b100;--G:#2e9e4f;--B:#2b63d9}
 @media (prefers-color-scheme:dark){:root{--bg:#1c1b19;--fg:#f1ede6;--muted:#a29b8f;--line:#4a463f;--card:#262421}}
@@ -45,6 +46,62 @@ button.sel{border-color:var(--fg)}
 #cin{flex:1;width:auto}
 .pulse{animation:pulse 1s ease-in-out infinite}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+
+body{font-family:Fredoka,system-ui,sans-serif}
+#stage{background:radial-gradient(ellipse at 50% 40%,#1f7a62,#0e3f38 75%);border:6px solid #7a4b2a;border-radius:28px;padding:10px 8px;color:#fff;box-sizing:border-box;overflow:hidden}
+#stage .lbl,.msg{color:#d5ede5}
+.opp{background:#0006;border:2px solid #fff3;color:#fff}
+.opp.on{border-color:#ffd54a;box-shadow:0 0 14px #ffd54a99}
+.fan{display:flex;justify-content:center;margin-top:3px;height:24px;padding-left:8px}
+.fan i{width:15px;height:23px;margin-left:-8px;border-radius:3px;border:1px solid #fff;background:#3b2463}
+.cd{position:relative;width:60px;height:90px;border:3px solid #fff;border-radius:10px;box-shadow:0 4px 8px #0007;font-size:26px;text-shadow:0 2px 0 #0006}
+.cd.big{width:84px;height:126px;font-size:38px;animation:drop .3s ease-out}
+.cd::before{content:"";position:absolute;width:64%;aspect-ratio:1;border-radius:28%;transform:rotate(45deg);background:#fff3;border:2px solid #fff9}
+.cd span{position:relative}
+.cd small{position:absolute;left:4px;top:2px;font-size:12px}
+.cd small+small{left:auto;top:auto;right:4px;bottom:2px;transform:rotate(180deg)}
+.cd.R{background:linear-gradient(150deg,#ff6257,#b5241b)}
+.cd.G{background:linear-gradient(150deg,#45c468,#177a35)}
+.cd.B{background:linear-gradient(150deg,#4d8dff,#1b45ad)}
+.cd.Y{background:linear-gradient(150deg,#ffd43b,#e09a00);color:#fff}
+.cd.K{background:#211b2e}
+.cd.K::before{background:conic-gradient(var(--R) 25%,var(--B) 0 50%,var(--G) 0 75%,var(--Y) 0)}
+.cd.K span{background:none}
+.cd.back{background:repeating-linear-gradient(45deg,#3b2463 0 7px,#4a2f7c 7px 14px);font-size:13px;flex-direction:column;width:72px;height:108px}
+.cd.back::before{display:none}
+.hand{gap:0;justify-content:safe center;padding:22px 16px 8px;min-height:122px;flex:none}
+.hand .cd{margin-left:-14px;transition:transform .15s}
+.hand .cd:first-child{margin-left:0}
+.hand .cd.no{opacity:1;filter:brightness(.55)}
+.hand .cd.ok{transform:translateY(-14px);box-shadow:0 0 0 3px #ffd54a,0 8px 12px #0008}
+@media (hover:hover){.hand .cd:hover{transform:translateY(-18px)}}
+.dot{width:30px;height:30px;border:3px solid #fff;box-shadow:0 0 16px 4px currentColor}
+@keyframes drop{from{transform:translateY(-24px) rotate(-12deg) scale(1.15)}}
+@media (prefers-reduced-motion:reduce){.cd{animation:none!important;transition:none!important}}
+
+:root,:root:root{--fg:#fff;--muted:#c9bfe8;--line:#ffffff33;--card:#3a2a6b;--bg:#160f2e}
+body{background:radial-gradient(circle at 20% 0,#6a3fc0 0,transparent 45%),radial-gradient(circle at 90% 100%,#b8336a 0,transparent 45%),#160f2e}
+h1{font-size:30px;line-height:1.1;letter-spacing:2px;color:#ffd54a;text-shadow:0 3px 0 #a3541b,0 8px 14px #0008}
+#status{background:#0005;border-radius:20px;padding:4px 16px;margin:6px 0}
+button{border:0;border-radius:14px;font-weight:700;background:linear-gradient(#6b52b5,#48348a);box-shadow:0 4px 0 #261a52,0 7px 10px #0006,inset 0 1px 0 #fff5}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #261a52}
+button.sel,#again,[data-act=start]{background:linear-gradient(#ffe27a,#f0a81c);color:#3b2200;box-shadow:0 4px 0 #9a5f08,0 7px 10px #0006,inset 0 1px 0 #fff9}
+input{box-shadow:inset 0 2px 5px #0008}
+#stage{position:relative;border:10px solid #8a5230;border-radius:44px;box-shadow:0 0 0 3px #d39a5b,0 16px 30px #000a,inset 0 0 40px #000b}
+.opps{gap:14px}
+.opp{border-radius:18px;background:linear-gradient(#4c3a8a,#2a1d57);box-shadow:0 5px 10px #0008,inset 0 1px 0 #fff4}
+.opp.on{transform:translateY(3px) scale(1.07);transition:transform .2s}
+.opp::before{content:"🙂";display:block;font-size:24px;line-height:1.2}
+.cd.back[data-act=draw]{margin-right:6px;box-shadow:3px 3px 0 #ddd,4px 4px 0 #3b2463,7px 7px 0 #ddd,8px 8px 0 #3b2463,12px 14px 14px #0008}
+.cd.big{box-shadow:0 14px 18px #0009;transform:rotate(5deg)}
+.cd::after{content:"";position:absolute;inset:0;border-radius:7px;background:linear-gradient(120deg,#fff5,transparent 40%,#0003);pointer-events:none}
+.msg{align-self:center;background:#0006;border-radius:16px;padding:3px 14px;color:#fff}
+.hand{background:linear-gradient(transparent,#0007);border-radius:0 0 30px 30px}
+.pick button{box-shadow:0 5px 0 #0007,inset 0 3px 6px #fff7;border:3px solid #fff}
+.pick button[data-c=R]{background:var(--R)!important}
+.pick button[data-c=G]{background:var(--G)!important}
+.pick button[data-c=B]{background:var(--B)!important}
+.pick button[data-c=Y]{background:var(--Y)!important}
 </style>
 </head>
 <body>
@@ -187,8 +244,8 @@ function cardName(c){
 }
 function cardFace(c){const v=c[1];return v==='S'?'⊘':v==='R'?'⇄':v==='D'?'+2':v==='W'?'W':v==='F'?'+4':v}
 function cardEl(c,cls,attr){
-  const inner=c[0]==='K'?'<span>'+cardFace(c)+'</span>':cardFace(c);
-  return '<div class="cd '+c[0]+' '+(cls||'')+'" '+(attr||'')+'>'+inner+'</div>';
+  const f=cardFace(c);
+  return '<div class="cd '+c[0]+' '+(cls||'')+'" '+(attr||'')+' aria-label="'+cardName(c)+'"><small>'+f+'</small><span>'+f+'</span><small>'+f+'</small></div>';
 }
 function joined(){const a=[];for(let i=1;i<=4;i++)if(E.info['p'+i])a.push(i);return a}
 function myIdx(){return E.mode==='ai'?0:E.me>0?E.me-1:-1}
@@ -249,13 +306,13 @@ function render(){
   for(let i=0;i<s.n;i++){
     if(i===me)continue;
     const k=s.hands[i].length;
-    h+='<div class="opp'+(s.turn===i&&!s.over?' on':'')+'">'+esc(pname(i))+'<b>🂠 '+k+'</b>'+(k===1?'<span class="pulse">UNO!</span>':'')+'</div>';
+    h+='<div class="opp'+(s.turn===i&&!s.over?' on':'')+'">'+esc(pname(i))+'<div class="fan">'+'<i></i>'.repeat(Math.min(k,7))+'</div>'+k+' cards '+(k===1?'<span class="pulse">UNO!</span>':'')+'</div>';
   }
   h+='</div><div class="mid">';
   const top=s.disc[s.disc.length-1];
   h+='<div class="cd back" data-act="draw" title="Draw">DRAW<br>'+s.draw.length+'</div>';
   h+=cardEl(top,'big');
-  h+='<div style="text-align:center"><span class="dot" style="background:var(--'+s.col+')"></span><div class="lbl">'+CN[s.col]+'</div><div class="lbl">'+(s.dir===1?'↻':'↺')+'</div></div></div>';
+  h+='<div style="text-align:center"><span class="dot" style="background:var(--'+s.col+');color:var(--'+s.col+')"></span><div class="lbl">'+CN[s.col]+'</div><div class="lbl">'+(s.dir===1?'↻':'↺')+'</div></div></div>';
   h+='<div class="msg">'+esc(lastText(s))+'</div>';
   if(E.pend>=0&&can){
     h+='<div class="pick">'+COLS.split('').map(c=>'<button data-act="col" data-c="'+c+'" style="background:var(--'+c+')" aria-label="'+CN[c]+'"></button>').join('')+'</div>';
