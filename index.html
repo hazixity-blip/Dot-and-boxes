@@ -28,6 +28,12 @@ button.sel{border-color:var(--fg)}
 .hit:hover{stroke:var(--line)}
 .last{animation:pulse 1s ease-in-out infinite}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+#status{min-height:20px;height:auto}
+#toast{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 16px;border-radius:20px;font-weight:600;font-size:14px;z-index:20;max-width:90vw;text-align:center}
+#chat{position:fixed;left:0;right:0;bottom:0;height:50dvh;max-width:440px;margin:0 auto;background:var(--card);border:2px solid var(--line);border-radius:14px 14px 0 0;display:flex;flex-direction:column;padding:8px;box-sizing:border-box;z-index:10}
+#msgs{flex:1;overflow-y:auto;font-size:14px;display:flex;flex-direction:column;gap:4px}
+#chat .crow{display:flex;gap:6px;margin-top:6px}
+#chat input{flex:1;width:auto;text-transform:none}
 </style>
 </head>
 <body>
@@ -41,8 +47,16 @@ button.sel{border-color:var(--fg)}
 <svg id="board" aria-label="Game board"></svg>
 <div class="row" id="onl" hidden>
 <input id="code" hidden>
+<input id="nick" maxlength="12" placeholder="Your name" aria-label="Your name" style="width:100px;text-transform:none">
 <button id="join">Invite a friend</button>
+<button id="chatBtn" hidden>💬</button>
 <span class="lbl" id="oinfo"></span>
+</div>
+<div id="toast" hidden></div>
+<div id="chat" hidden>
+<div class="crow" style="margin:0 0 6px;justify-content:space-between"><b>Chat</b><button id="chatClose" style="padding:2px 10px">✕</button></div>
+<div id="msgs"></div>
+<div class="crow"><input id="cin" maxlength="200" placeholder="Type a message"><button id="csend">Send</button></div>
 </div>
 <div class="row"><span class="lbl">Dots:</span><span id="sizes"></span></div>
 <div class="row">
@@ -73,11 +87,14 @@ try{uid=localStorage.getItem('dab-uid')||'';if(!uid){uid=Math.random().toString(
 if(!uid)uid=Math.random().toString(36).slice(2,10);
 const rnd=()=>Math.random().toString(36).slice(2,8);
 let N=5,S,P=24,W=440,h,v,own,turn,score,mode='ai',over,last,gid=rnd(),seq=0;
-let ref=null,me=0,room=null;
+let ref=null,me=0,room=null,info={},prevP2=null,presMe=0,chatRef=null,connRef=null,unread=0,toastT=null;
 const $=id=>document.getElementById(id);
 const svg=$('board');
 svg.setAttribute('viewBox','0 0 '+W+' '+W);
 $('sizes').innerHTML=SIZES.map(d=>'<button data-d="'+d+'" style="padding:4px 9px;margin:2px">'+d+'×'+d+'</button>').join('');
+try{$('nick').value=localStorage.getItem('dab-name')||''}catch(e){}
+const myName=()=>$('nick').value.trim().slice(0,12);
+function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{el.hidden=true},3500)}
 $('code').value=Array.from({length:4},()=>'abcdefghjkmnpqrstuvwxyz'[Math.floor(Math.random()*23)]).join('');
 
 function blank(n){
@@ -143,9 +160,11 @@ function ai(){
 const enc=()=>({N:N,gid:gid,seq:seq,turn:turn,h:h.map(r=>r.join('')).join(''),v:v.map(r=>r.join('')).join(''),own:own.map(r=>r.join('')).join(''),last:last?last.join(','):''});
 function pushMove(){
   const e=enc(),prev=seq-1,g=gid;
+  const w=over?(score[1]===score[2]?0:score[1]>score[2]?1:2):-1;
   ref.transaction(cur=>{
     if(!cur||cur.gid!==g||cur.seq!==prev)return;
     cur.N=e.N;cur.seq=e.seq;cur.turn=e.turn;cur.h=e.h;cur.v=e.v;cur.own=e.own;cur.last=e.last;
+    if(w>0)cur['w'+w]=(cur['w'+w]||0)+1;
     return cur;
   });
 }
@@ -153,9 +172,10 @@ function pushNew(){
   const e=enc();
   ref.transaction(cur=>{
     cur=cur||{};
-    if(cur.p1&&cur.p1!==uid)return;
-    cur.p1=uid;cur.p2=cur.p2||'';
-    Object.assign(cur,e);
+    if(cur.p1&&cur.p1!==uid&&cur.p2!==uid)return;
+    cur.p1=cur.p1||uid;cur.p2=cur.p2||'';
+    cur.first=3-(cur.first||2);
+    Object.assign(cur,e);cur.turn=cur.first;
     return cur;
   });
 }
@@ -177,6 +197,29 @@ function loadState(d){
   last=l.length===4?[l[0]==='v'?'v':'h',(+l[1])|0,(+l[2])|0,l[3]==='2'?2:1]:null;
   syncUI();draw();
 }
+function setPresence(){
+  if(!ref||me<1)return;
+  const f=ref.child('p'+me+'on');
+  f.set(true);f.onDisconnect().set(false);
+}
+function chatStart(){
+  chatRef=firebase.database().ref('dab-rooms/'+room+'_chat');
+  chatRef.limitToLast(40).on('child_added',snap=>{
+    const m=snap.val()||{};
+    const el=document.createElement('div'),b=document.createElement('b');
+    b.textContent=String(m.n||'?').slice(0,12)+': ';
+    el.appendChild(b);el.appendChild(document.createTextNode(String(m.m||'').slice(0,200)));
+    $('msgs').appendChild(el);$('msgs').scrollTop=1e9;
+    if($('chat').hidden&&m.u!==uid){unread++;updChat()}
+  });
+}
+function updChat(){$('chatBtn').textContent='💬'+(unread?' '+unread:'')}
+function sendChat(){
+  const t=$('cin').value.trim().slice(0,200);
+  if(!t||!chatRef)return;
+  chatRef.push({u:uid,n:myName()||(me===1?'Player 1':'Friend'),m:t,t:firebase.database.ServerValue.TIMESTAMP});
+  $('cin').value='';
+}
 function joinRoom(){
   if(!window.firebase||firebaseConfig.apiKey==='PASTE_HERE'){
     $('oinfo').textContent='Paste your Firebase config at the top of the file first.';return;
@@ -188,27 +231,44 @@ function joinRoom(){
     ref=firebase.database().ref('dab-rooms/'+room);
   }catch(e){$('oinfo').textContent='Could not connect.';return}
   $('oinfo').textContent='Connected.';
-  gid=rnd();blank(N);
+  $('chatBtn').hidden=false;
+  gid=rnd();blank(N);prevP2=null;presMe=0;info={};
+  const nmx=myName();
   ref.transaction(cur=>{
-    if(!cur){const e=enc();e.p1=uid;e.p2='';return e}
-    if(cur.p1===uid||cur.p2===uid)return cur;
-    if(!cur.p2){cur.p2=uid;return cur}
+    if(!cur){const e=enc();e.p1=uid;e.p1n=nmx||'Player 1';e.p2='';e.p2n='';return e}
+    if(cur.p1===uid){if(nmx)cur.p1n=nmx;return cur}
+    if(cur.p2===uid){if(nmx)cur.p2n=nmx;return cur}
+    if(!cur.p2){cur.p2=uid;cur.p2n=nmx||'Friend';return cur}
     return cur;
   });
   ref.on('value',snap=>{
     const d=snap.val();
     if(!d)return;
+    info=d;
     me=d.p1===uid?1:d.p2===uid?2:0;
     window.waiting=!d.p2;
+    if(me>0&&presMe!==me){presMe=me;setPresence()}
+    if(prevP2===null){if(me===2)toast('Connected to '+(d.p1n||'your friend')+'’s game')}
+    else if(!prevP2&&d.p2&&me===1)toast((d.p2n||'Your friend')+' joined! Game on 🎉');
+    prevP2=!!d.p2;
+    const nmz=t=>d['p'+t+'n']||(t===1?'Player 1':'Friend');
+    $('oinfo').textContent=(d.w1||d.w2)?'Wins: '+nmz(1)+' '+(d.w1||0)+' – '+(d.w2||0)+' '+nmz(2):'Connected.';
     const e=enc();
     if(d.gid!==e.gid||d.h!==e.h||d.v!==e.v||d.own!==e.own||d.turn!==e.turn)loadState(d);
     else draw();
   });
+  connRef=firebase.database().ref('.info/connected');
+  connRef.on('value',x=>{if(x.val())setPresence()});
+  chatStart();
   draw();
 }
 function leaveRoom(){
   if(ref){try{ref.off()}catch(e){}}
-  ref=null;me=0;room=null;window.waiting=false;
+  if(connRef){try{connRef.off()}catch(e){}}
+  if(chatRef){try{chatRef.off()}catch(e){}}
+  ref=null;connRef=null;chatRef=null;me=0;room=null;info={};prevP2=null;presMe=0;unread=0;
+  window.waiting=false;
+  $('chatBtn').hidden=true;$('chat').hidden=true;$('msgs').innerHTML='';updChat();
 }
 
 /* ---------- drawing ---------- */
@@ -241,20 +301,21 @@ function draw(){
   $('s1').classList.toggle('on',!over&&turn===1);
   $('s2').classList.toggle('on',!over&&turn===2);
   const on=mode==='on',ai=mode==='ai';
-  const nm=t=>ai?(t===1?'You':'Computer'):on?'Player '+t+(me===t?' (you)':''):'Player '+t;
+  const nm=t=>ai?(t===1?'You':'Computer'):on?(me===t?'You':(info['p'+t+'n']||(t===2&&!info.p2?'Waiting…':'Player '+t))+(info['p'+t+'on']===false&&info['p'+t]?' (away)':'')):'Player '+t;
   $('n1').textContent=nm(1);$('n2').textContent=nm(2);
   let st,col='var(--p'+turn+')';
   if(over){
     col='var(--fg)';
     const w=score[1]===score[2]?0:score[1]>score[2]?1:2;
-    st=!w?'It’s a tie!':ai?(w===1?'You win! 🎉':'Computer wins this one.'):on&&me?(w===me?'You win! 🎉':'Your friend wins this one.'):'Player '+w+' wins! 🎉';
+    st=!w?'It’s a tie!':ai?(w===1?'You win! 🎉':'Computer wins this one.'):on&&me?(w===me?'You win! 🎉':nm(w)+' wins this one.'):'Player '+w+' wins! 🎉';
   }else if(on){
     if(!ref){st='Tap “Invite a friend” to start';col='var(--muted)'}
     else if(window.waiting){st='Waiting for a friend to join…';col='var(--muted)'}
     else if(!me){st='Watching the game';col='var(--muted)'}
-    else st=turn===me?'Your turn':'Friend’s turn';
+    else st=turn===me?'Your turn':nm(turn)+'’s turn';
   }else if(ai&&turn===2)st='Computer is thinking…';
   else st=ai?'Your turn':'Player '+turn+'’s turn';
+  if(over&&on&&me)st+=' Tap New game for a rematch.';
   $('status').textContent=st;
   $('status').style.color=col;
 }
@@ -268,7 +329,7 @@ svg.addEventListener('click',e=>{
 $('sizes').addEventListener('click',e=>{
   const d=e.target.dataset.d;
   if(!d)return;
-  if(mode==='on'&&ref&&me!==1)return;
+  if(mode==='on'&&ref&&!me)return;
   N=+d-1;init();
 });
 function setMode(m){leaveRoom();mode=m;gid=rnd();blank(N);syncUI();draw()}
@@ -282,7 +343,16 @@ function invite(){
   else $('oinfo').textContent=url;
 }
 $('join').onclick=()=>{if(!ref)joinRoom();if(ref)invite()};
-$('again').onclick=()=>{if(mode==='on'&&ref&&me!==1)return;init()};
+$('again').onclick=()=>{if(mode==='on'&&ref&&!me)return;init()};
+$('nick').addEventListener('change',()=>{
+  const n=myName();
+  try{localStorage.setItem('dab-name',n)}catch(e){}
+  if(ref&&me>0)ref.child('p'+me+'n').set(n||(me===1?'Player 1':'Friend'));
+});
+$('chatBtn').onclick=()=>{$('chat').hidden=!$('chat').hidden;if(!$('chat').hidden){unread=0;updChat();$('msgs').scrollTop=1e9}};
+$('chatClose').onclick=()=>{$('chat').hidden=true};
+$('csend').onclick=sendChat;
+$('cin').addEventListener('keydown',e=>{if(e.key==='Enter')sendChat()});
 init();
 const rq=new URLSearchParams(location.search).get('room');
 if(rq){setMode('on');$('code').value=rq;joinRoom()}
