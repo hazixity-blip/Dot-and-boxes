@@ -54,6 +54,8 @@ const G={
     }
     for(let c=0;c<7;c++)h+='<rect data-c="'+c+'" x="'+(c*60)+'" y="0" width="60" height="372" fill="transparent" style="cursor:'+(can?'pointer':'default')+'"/>';
     stage.innerHTML=h+'</svg>';
+    if(s.last&&s.b!==this.seen){this.seen=s.b;const [r,col]=s.last,e=stage.querySelectorAll('circle')[r*7+col];
+      e.animate([{transform:'translateY('+(-r*60-40)+'px)'},{transform:'none',offset:.75},{transform:'translateY(-12px)',offset:.87},{transform:'none'}],{duration:550,easing:'ease-in'});setTimeout(()=>window.sfx&&sfx('drop'),400)}
   }
 };
 document.getElementById('app').addEventListener('click',e=>{

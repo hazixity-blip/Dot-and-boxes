@@ -203,6 +203,7 @@ function join(code){
   });
   E.connRef=firebase.database().ref('.info/connected');
   E.connRef.on('value',x=>{if(x.val())setPresence()});
+  setTimeout(()=>window.hub&&hub(E.room));
   chatStart();
   render();
 }

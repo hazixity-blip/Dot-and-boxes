@@ -4,12 +4,50 @@ const svg=(w,h)=>'<svg viewBox="0 0 '+w+' '+w+'" style="width:100%;height:100%;m
 const R=(x,y,w,f,a='')=>`<rect x="${x}" y="${y}" width="${w}" height="${w}" fill="${f}" ${a}/>`;
 const C=(x,y,r,f,a='')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${a}/>`;
 const T=(x,y,t,s=10,f='var(--fg)')=>`<text x="${x}" y="${y}" font-size="${s}" fill="${f}" text-anchor="middle" pointer-events="none">${t}</text>`;
-let sel=null,view=null;
+let sel=null;
+const last={},rolls={};
+const fx=n=>window.sfx&&window.sfx(n);
+function dice(key,k,v){ // tumbling die, returns how long tokens should wait
+  if(!k||rolls[key]===k){rolls[key]=k;return 0}rolls[key]=k;
+  const d=document.createElement('div'),F='⚀⚁⚂⚃⚄⚅';
+  d.style.cssText='position:fixed;left:50%;top:45%;width:110px;height:110px;margin:-55px;border-radius:24px;background:#fff;color:#2a1d57;font-size:96px;line-height:104px;text-align:center;box-shadow:0 8px 0 #bbb,0 20px 30px #000a;z-index:40;pointer-events:none';
+  document.body.appendChild(d);fx('roll');
+  const t=setInterval(()=>d.textContent=F[rand(6)],80);
+  d.animate([{transform:'translateY(-160px) rotate(0)'},{transform:'translateY(20px) rotate(540deg)',offset:.7},{transform:'rotate(720deg)'}],800);
+  setTimeout(()=>{clearInterval(t);d.textContent=F[v-1]},750);setTimeout(()=>d.remove(),1250);return 1100;
+}
+function walk(e,pts,delay){ // hop through every square, ending where the token is drawn
+  if(!e||pts.length<2)return;
+  const [X,Y]=pts[pts.length-1],f=[],T=(p,up=0)=>({transform:`translate(${p[0]-X}px,${p[1]-Y-up}px)`});
+  pts.forEach((p,i)=>{if(i){const q=pts[i-1];f.push(T([(p[0]+q[0])/2,(p[1]+q[1])/2],14))}f.push(T(p))});
+  const each=Math.min(220,1800/(pts.length-1));
+  e.animate(f,{duration:each*(pts.length-1),delay,fill:'backwards'});
+  for(let i=1;i<pts.length;i++)setTimeout(()=>fx('hop'),delay+each*i);
+}
+const hands={key:'hc',title:'Hand Cricket',help:'Pick 1–6. Same number means out. Second batter chases the total.',
+  newState:f=>({bat:f,turn:f,pick:0,runs:[0,0],inn:1,msg:'Batter picks first',over:false,winner:0}),
+  valid:s=>Array.isArray(s.runs),
+  apply(s,m,p){
+    if(s.over||!(m>=1&&m<=6))return null;
+    const n=JSON.parse(JSON.stringify(s));
+    if(!s.pick){n.pick=m;n.turn=3-p;n.msg='Now the bowler picks';return n}
+    const b=s.bat,out=s.pick===m;n.pick=0;
+    if(!out)n.runs[b-1]+=s.pick;
+    n.msg=out?'OUT! Both picked '+m:s.pick+' run'+(s.pick>1?'s':'');
+    const chase=n.inn===2&&n.runs[b-1]>n.runs[2-b];
+    if(out&&n.inn===1){n.inn=2;n.bat=3-b}else if(out||chase){n.over=true;n.winner=n.runs[0]===n.runs[1]?0:n.runs[0]>n.runs[1]?1:2}
+    n.turn=n.bat;return n;
+  },
+  ai:()=>1+rand(6),
+  render(s,can,stage){
+    stage.innerHTML='<div style="text-align:center"><h1>'+s.runs[0]+' – '+s.runs[1]+'</h1><p>Innings '+s.inn+': player '+s.bat+' is batting<br><b>'+s.msg+'</b></p><div class="row">'+[1,2,3,4,5,6].map(i=>'<button data-n="'+i+'" style="font-size:24px;width:72px" '+(can?'':'disabled')+'>'+i+'</button>').join('')+'</div></div>';
+    stage.onclick=e=>{const n=e.target.dataset.n;if(n)Online.play(+n)};
+  }};
 
 /* Race games: snakes & ladders, travel, drive, money */
 function race(key,title,help,N,cols,jump,o={}){
   const rows=Math.ceil(N/cols),S=400/cols;
-  const at=n=>{const i=Math.max(n,1)-1,r=Math.floor(i/cols),c=r%2?cols-1-i%cols:i%cols;return [c*S+S/2,(rows-1-r)*S+S/2+(400-rows*S)/2]};
+  const at=n=>{if(N<100){const i=Math.max(n,1)-1,w=N/5,r=Math.floor(i/w),j=i%w,c=r%2?w-1-j:j;return [30+c*340/(w-1),350-r*76+Math.sin(j/(w-1)*6.28)*(r%2?-18:18)]}const i=Math.max(n,1)-1,r=Math.floor(i/cols),c=r%2?cols-1-i%cols:i%cols;return [c*S+S/2,(rows-1-r)*S+S/2+(400-rows*S)/2]};
   return {key,title,help,
     newState:f=>({p:[0,0],m:[0,0],skip:0,turn:f,die:0,msg:'Tap the board to roll',over:false,winner:0}),
     valid:s=>Array.isArray(s.p),
@@ -21,7 +59,7 @@ function race(key,title,help,N,cols,jump,o={}){
       if(jump[to]){msg+=jump[to]>to?' — climbed ahead!':' — slid back!';to=jump[to]}
       const e=(o.events||{})[to];
       if(e){msg+=' — '+e[0];if(e[1]==='skip')again=false,n.skip=me;else if(o.money)n.m[i]+=e[1];else to=Math.max(1,Math.min(N,to+e[1]))}
-      n.p[i]=to;n.die=d;n.msg=msg;
+      n.p[i]=to;n.die=d;n.k=(n.k||0)+1;n.msg=msg;
       if(to===N){
         n.over=true;
         if(o.money){n.m[i]+=200;n.winner=n.m[0]===n.m[1]?0:n.m[0]>n.m[1]?1:2}else n.winner=me;
@@ -32,14 +70,30 @@ function race(key,title,help,N,cols,jump,o={}){
     },
     ai:()=>1,
     render(s,can,stage){
+      const th={tr:['#1c7ec2','#f4d58d','✈️','🌴 🏝️ ⛵ 🐬 🏔️ 🗼'],dr:['#4c9a45','#3d4148','🚗','🌳 🏠 🌲 ⛽ 🌻 🏁'],mo:['#0f5c46','#c9971f','🧑','💰 🏦 💎 🪙 📈 🏆']}[key];
       let h='';
-      for(let k=1;k<=N;k++){const [x,y]=at(k),e=(o.events||{})[k];
-        h+=R(x-S/2+1,y-S/2+1,S-2,e?'var(--line)':'var(--bg)')+T(x,y-S/5,k,S/5)+(e?T(x,y+S/4,e[2],S/3):'')}
-      for(const a in jump){const [x,y]=at(+a),[u,v]=at(jump[a]),up=jump[a]>a;
-        h+=`<line x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="${up?'#b7791f':'#2f9e44'}" stroke-width="${up?5:8}" stroke-linecap="round" opacity=".65" ${up?'stroke-dasharray="4 3"':''}/>`+(up?'':T(x,y+5,'🐍',S/2))}
-      s.p.forEach((p,i)=>{const [x,y]=at(p);h+=C(x+(i?7:-7),y+5,S/6,`var(--p${i+1})`,'stroke="var(--card)" stroke-width="2"')});
-      h+=T(200,412,s.msg+(o.money?`  |  ₹${s.m[0]} vs ₹${s.m[1]}`:''),13);
+      if(th){
+        let d='M'+at(1);for(let k=2;k<=N;k++){const [u,v]=at(k-1),[x,y]=at(k);d+=(k-1)%(N/5)?' L'+[x,y]:` Q${u>200?412:-12},${(v+y)/2} ${x},${y}`}
+        const L=(w,c,a='')=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${a}/>`;
+        h+=`<rect x="-10" width="420" height="420" fill="${th[0]}"/>`+L(36,'#0004','transform="translate(0,5)"')+L(34,th[1])+L(2,'#fff','stroke-dasharray="6 8"');
+        th[3].split(' ').forEach((e,i)=>h+=T(40+i*64,i%2?312-76*(i%4):388-76*(i%4),e,22));
+        for(let k=1;k<=N;k++){const [x,y]=at(k),e=(o.events||{})[k];h+=C(x,y,e?15:11,e?'#fff':'#fffc',e?'stroke="#ffd54a" stroke-width="3"':'')+T(x,y+(e?6:4),e?e[2]:k,e?17:10,'#222')}
+      }else{
+        const P=['#ffd166','#ef7b7b','#7bd389','#6fb7ee','#f6f1e1'];
+        for(let k=1;k<=N;k++){const [x,y]=at(k);h+=R(x-20,y-20,40,P[k%5])+T(x-9,y-8,k,11,'#333')}
+        for(const a in jump){const [x,y]=at(+a),[u,v]=at(jump[a]),dx=u-x,dy=v-y,l=Math.hypot(dx,dy),px=-dy/l,py=dx/l;
+          const line=(x1,y1,x2,y2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#8a4f1d" stroke-width="5" stroke-linecap="round"/>`;
+          if(jump[a]>a){h+=line(x+px*9,y+py*9,u+px*9,v+py*9)+line(x-px*9,y-py*9,u-px*9,v-py*9);for(let t=14;t<l;t+=16){const X=x+dx*t/l,Y=y+dy*t/l;h+=line(X+px*9,Y+py*9,X-px*9,Y-py*9)}}
+          else{const col=['#2f9e44','#7b3fc4','#d9480f','#0b7285'][a%4],d=`M${x},${y} C${x+dx*.3+px*40},${y+dy*.3+py*40} ${x+dx*.7-px*40},${y+dy*.7-py*40} ${u},${v}`;
+            h+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="12" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#ffe066" stroke-width="4" stroke-dasharray="3 10"/>`+C(x,y,11,col)+C(x-4,y-3,3,'#fff')+C(x+4,y-3,3,'#fff')+C(x-4,y-3,1.5,'#000')+C(x+4,y-3,1.5,'#000')}}
+      }
+      s.p.forEach((p,i)=>{const [x,y]=at(p);h+=`<g data-k="${key}${i}">`+C(x+(i?8:-8),y+5,11,`var(--p${i+1})`,'stroke="#fff" stroke-width="3"')+(th?T(x+(i?8:-8),y+10,th[2],13):'')+'</g>'});
+      h+=R(-10,401,420,'#160f2e').replace('height="420"','height="19"')+T(200,415,s.msg+(o.money?`  |  ₹${s.m[0]} vs ₹${s.m[1]}`:''),13,'#fff');
       stage.innerHTML=svg(420,`<g transform="translate(10,0)">${h}</g>`);
+      const wait=dice(key,s.k,s.die);
+      s.p.forEach((p,i)=>{const o=last[key+i];last[key+i]=p;if(o===undefined||p<=0||o===p||(!p&&o))return;
+        const q=[o];if(wait){for(let j=o+1;j<=Math.min(o+s.die,N);j++)q.push(j)}if(q[q.length-1]!==p)q.push(p);
+        walk(stage.querySelector(`[data-k="${key}${i}"]`),q.map(n=>{const [x,y]=at(n);return [x+(i?7:-7),y+5]}),wait)});
       stage.onclick=()=>Online.play(1);
     }};
 }
@@ -56,7 +110,7 @@ const ludo={key:'lu',title:'Ludo',help:'Tap to roll, then tap a token. A 6 bring
   apply(s,m,p){
     if(s.over)return null;
     const n=JSON.parse(JSON.stringify(s));
-    if(!n.die){const d=1+rand(6);n.last=d;if(movable(n,p,d).length)n.die=d;else n.turn=3-p;return n}
+    if(!n.die){const d=1+rand(6);n.last=d;n.k=(n.k||0)+1;if(movable(n,p,d).length)n.die=d;else n.turn=3-p;return n}
     if(!movable(n,p,n.die).includes(m))return null;
     const t=n.t[p-1],k=t[m]<0?0:t[m]+n.die;t[m]=k;
     let bonus=n.die===6||k===56;
@@ -79,10 +133,13 @@ const ludo={key:'lu',title:'Ludo',help:'Tap to roll, then tap a token. A 6 bring
       else if(k>50){r=7;c=p?14-(k-50):k-50;if(k===56){r=6.4+i*.4;c=p?7.8:6.2}}
       else [r,c]=path[abs(p,k)];
       const on=can&&s.die&&s.turn===p+1&&movable(s,p+1,s.die).includes(i);
-      h+=C(c*15+7.5+(k>=0?i-1.5:0),r*15+7.5,6,`var(--p${p+1})`,`data-m="${i}" data-p="${p+1}" stroke="${on?'var(--fg)':'var(--card)'}" stroke-width="2" ${on?'class="pulse"':''}`);
+      h+=C(c*15+7.5+(k>=0?i-1.5:0),r*15+7.5,6,`var(--p${p+1})`,`data-k="l${p}${i}" data-m="${i}" data-p="${p+1}" stroke="${on?'var(--fg)':'var(--card)'}" stroke-width="2" ${on?'class="pulse"':''}`);
     }));
     h+=T(112,117,s.die||s.last||'🎲',22);
-    stage.innerHTML=svg(225,h);
+    stage.innerHTML=svg(225,h);dice('lu',s.k,s.last);
+    s.t.forEach((t,p)=>t.forEach((k,i)=>{const id='l'+p+i,o=last[id];last[id]=k;if(o===undefined||o===k)return;
+      const q=[];if(o>=0&&k>o)for(let j=o;j<=k;j++)q.push(j);else q.push(o,k);
+      walk(stage.querySelector(`[data-k="${id}"]`),q.map(j=>{const [r,c]=j<0?[(p?11:2)+(i>>1)*1.5,(p?11:2)+i%2*1.5]:j>50?[7,p?14-(j-50):j-50]:path[abs(p,j)];return [c*15+7.5+(j>=0?i-1.5:0),r*15+7.5]}),k<0?900:0)}));
     stage.onclick=e=>{const d=e.target.dataset;if(!s.die)Online.play(0);else if(+d.p===s.turn)Online.play(+d.m)};
   }};
 
@@ -201,7 +258,7 @@ const solitaire={key:'so',title:'Solitaire',help:'Jump pegs to remove them. Try 
     stage.innerHTML=svg(400,h);tapMove(stage,ms,()=>this.render(s,can,stage));
   }};
 
-window.Games={ludo,checkers,morris,solitaire,
+window.Games={hands,ludo,checkers,morris,solitaire,
   snakes:race('sl','Snakes & Ladders','Tap to roll. Reach 100 exactly.',100,10,{4:14,9:31,20:38,28:84,40:59,63:81,71:91,17:7,54:34,62:19,64:60,87:24,93:73,95:75,99:78}),
   travel:race('tr','Travel Game','Tap to roll. Race to the destination.',50,7,{},{events:{6:['train ride',4,'🚆'],13:['flat tyre','skip','🛞'],19:['flight',5,'✈️'],27:['lost bags',-4,'🧳'],34:['ferry',3,'⛴️'],42:['traffic jam','skip','🚧'],47:['wrong turn',-6,'↩️']}}),
   drive:race('dr','Drive Your Car','Tap to roll. First car to the finish wins.',50,7,{},{events:{5:['green light',3,'🟢'],11:['red light','skip','🔴'],17:['highway',6,'🛣️'],24:['out of fuel','skip','⛽'],31:['puncture',-5,'🔧'],39:['turbo boost',4,'⚡'],46:['speeding fine',-7,'👮']}}),

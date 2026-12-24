@@ -38,7 +38,7 @@ button.sel{border-color:var(--fg)}
 .msg{text-align:center;font-size:13px;color:var(--muted);min-height:18px}
 .pick{display:flex;gap:10px;justify-content:center}
 .pick button{width:52px;height:52px;border-radius:50%;border:3px solid var(--fg)}
-.lob{text-align:center;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;flex:1}
+.lob{overflow-y:auto;text-align:center;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;flex:1}
 #toast{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 16px;border-radius:20px;font-weight:600;font-size:14px;z-index:20;max-width:90vw;text-align:center}
 #chat{position:fixed;left:0;right:0;bottom:0;height:50dvh;max-width:480px;margin:0 auto;background:var(--card);border:2px solid var(--line);border-radius:14px 14px 0 0;display:flex;flex-direction:column;padding:8px;box-sizing:border-box;z-index:10}
 #msgs{flex:1;overflow-y:auto;font-size:14px;display:flex;flex-direction:column;gap:4px}
@@ -121,7 +121,7 @@ input{box-shadow:inset 0 2px 5px #0008}
 </div>
 <div class="row">
 <button id="mAI">vs Computer</button>
-<button id="mOn">Online (2–4)</button>
+<button id="mOn">Online (2–10)</button>
 <button id="again">New game</button>
 </div>
 <div id="toast" hidden></div>
@@ -247,7 +247,7 @@ function cardEl(c,cls,attr){
   const f=cardFace(c);
   return '<div class="cd '+c[0]+' '+(cls||'')+'" '+(attr||'')+' aria-label="'+cardName(c)+'"><small>'+f+'</small><span>'+f+'</span><small>'+f+'</small></div>';
 }
-function joined(){const a=[];for(let i=1;i<=4;i++)if(E.info['p'+i])a.push(i);return a}
+function joined(){const a=[];for(let i=1;i<=10;i++)if(E.info['p'+i])a.push(i);return a}
 function myIdx(){return E.mode==='ai'?0:E.me>0?E.me-1:-1}
 function pname(i){
   if(E.mode==='ai')return i===0?'You':'Bot '+i;
@@ -293,7 +293,7 @@ function render(){
   document.querySelectorAll('#cpu button').forEach(b=>b.classList.toggle('sel',+b.dataset.b===E.bots));
   if(!s){
     let h='<div class="lob"><b>Players</b>';
-    for(let i=1;i<=4;i++){
+    for(let i=1;i<=10;i++){
       const n=E.info['p'+i]?esc(E.info['p'+i+'n']||'Player '+i)+(E.me===i?' (you)':''):'<span class="lbl">waiting…</span>';
       h+='<div>'+i+'. '+n+'</div>';
     }
@@ -427,15 +427,15 @@ function join(code){
   const nmx=myName();
   E.ref.transaction(cur=>{
     if(!cur)return {p1:uid,p1n:nmx||'Player 1',p2:'',p2n:'',p3:'',p3n:'',p4:'',p4n:'',first:0,seq:0,st:''};
-    for(let i=1;i<=4;i++)if(cur['p'+i]===uid){if(nmx)cur['p'+i+'n']=nmx;return cur}
-    for(let i=1;i<=4;i++)if(!cur['p'+i]){cur['p'+i]=uid;cur['p'+i+'n']=nmx||'Player '+i;return cur}
+    for(let i=1;i<=10;i++)if(cur['p'+i]===uid){if(nmx)cur['p'+i+'n']=nmx;return cur}
+    for(let i=1;i<=10;i++)if(!cur['p'+i]){cur['p'+i]=uid;cur['p'+i+'n']=nmx||'Player '+i;return cur}
     return cur;
   });
   E.ref.on('value',snap=>{
     const d=snap.val();
     if(!d)return;
     E.info=d;
-    E.me=0;for(let i=1;i<=4;i++)if(d['p'+i]===uid)E.me=i;
+    E.me=0;for(let i=1;i<=10;i++)if(d['p'+i]===uid)E.me=i;
     if(E.me>0&&E.presMe!==E.me){E.presMe=E.me;setPresence()}
     const j=joined();
     if(E.prevJ===null){if(E.me>1)toast('Joined '+(d.p1n||'the')+'’s game')}
@@ -450,6 +450,7 @@ function join(code){
   });
   E.connRef=firebase.database().ref('.info/connected');
   E.connRef.on('value',x=>{if(x.val())setPresence()});
+  setTimeout(()=>window.hub&&hub(E.room));
   chatStart();
   render();
 }
@@ -498,5 +499,6 @@ $('cin').addEventListener('keydown',e=>{if(e.key==='Enter')sendChat()});
 const rq=new URLSearchParams(location.search).get('room');
 if(rq){setMode('on');join(rq)}else setMode('ai');
 </script>
+<script src="theme.js"></script>
 </body>
 </html>

@@ -29,3 +29,45 @@ input{border-radius:12px;box-shadow:inset 0 2px 5px #0008}
 .card:nth-child(6n){--t:linear-gradient(150deg,#22c1d6,#0b6f8f)}`;
 document.head.appendChild(s);
 })();
+window.hub=function(code){
+  const here=location.pathname.split('/').pop(),r=firebase.database().ref('dab-rooms/hub'+code);
+  try{sessionStorage.setItem('room',code)}catch(e){}
+  r.set(here);
+  r.on('value',x=>{const v=x.val();if(v&&v!==here&&/^[a-z0-9]+\.html$/.test(v))location.href=v+'?room='+code});
+};
+(function(){
+  const add=(t,a)=>{const e=document.createElement(t);Object.assign(e,a);document.head.appendChild(e)};
+  add('link',{rel:'manifest',href:'manifest.json'});add('link',{rel:'apple-touch-icon',href:'icon.png'});
+  let room;try{room=sessionStorage.getItem('room')}catch(e){}
+  if(room)document.querySelectorAll('.grid a.card').forEach(a=>{if(!/dots/.test(a.href))a.href+='?room='+room});
+  const send=document.getElementById('csend'),msgs=document.getElementById('msgs'),btn=document.getElementById('chatBtn');
+  if(!send)return;
+  const E=['👏','😂','😮','😭','🔥'],bar=document.createElement('div');bar.className='row';
+  E.forEach(x=>{const b=document.createElement('button');b.textContent=x;b.onclick=()=>{if(btn.hidden)return;const i=document.getElementById('cin'),old=i.value;i.value=x;send.click();i.value=old};bar.appendChild(b)});
+  const show=()=>{bar.hidden=btn.hidden};show();new MutationObserver(show).observe(btn,{attributes:true});
+  btn.parentNode.after(bar);
+  const start=Date.now();
+  new MutationObserver(l=>{if(Date.now()-start<2500)return;l.forEach(m=>m.addedNodes.forEach(n=>{const x=E.find(e=>n.textContent.endsWith(e));if(!x)return;
+    const f=add2(x);f.animate([{transform:'translateY(0) scale(1)',opacity:1},{transform:'translateY(-50vh) scale(2)',opacity:0}],1600).onfinish=()=>f.remove()}))}).observe(msgs,{childList:true});
+  function add2(x){const f=document.createElement('div');f.textContent=x;f.style.cssText='position:fixed;left:45%;bottom:20%;font-size:48px;z-index:30;pointer-events:none';document.body.appendChild(f);return f}
+})();
+(function(){
+  let ac;
+  const S={tap:[500,.05],hop:[700,.06],roll:[180,.3],drop:[140,.15],win:[880,.5]};
+  window.sfx=n=>{try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
+    const [f,d]=S[n],o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;
+    o.type=n==='roll'?'sawtooth':'triangle';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(n==='win'?f*2:f/2,t+d);
+    g.gain.setValueAtTime(.15,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d);
+    if(navigator.vibrate)navigator.vibrate(n==='win'?[80,50,150]:n==='roll'?60:10);
+  }catch(e){}};
+  addEventListener('pointerdown',e=>{if(e.target.closest('button,svg,.cd,.card'))sfx('tap')});
+  const st=document.getElementById('status');
+  if(!st)return;
+  let won=false;
+  new MutationObserver(()=>{const w=/win/i.test(st.textContent)&&!/Computer/.test(st.textContent);
+    if(w&&!won){sfx('win');for(let i=0;i<70;i++){const c=document.createElement('i');
+      c.style.cssText=`position:fixed;top:-12px;left:${Math.random()*100}%;width:9px;height:14px;z-index:50;pointer-events:none;background:hsl(${Math.random()*360} 90% 60%)`;
+      document.body.appendChild(c);c.animate([{transform:'none'},{transform:`translate(${Math.random()*160-80}px,105vh) rotate(${Math.random()*900}deg)`}],{duration:1500+Math.random()*1500,fill:'forwards'}).onfinish=()=>c.remove()}}
+    won=w}).observe(st,{childList:true,characterData:true,subtree:true});
+})();
