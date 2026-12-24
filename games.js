@@ -24,8 +24,16 @@ function dice(key,k,v){ // tumbling die, returns how long tokens should wait
   wrap.animate([{transform:'translateY(-180px) scale(.6)'},{transform:'translateY(30px)',offset:.6},{transform:'translateY(-20px)',offset:.8},{transform:'none'}],900);
   setTimeout(()=>wrap.remove(),1500);return 1300;
 }
-const FACE=['🦊','🐼'],rollBtn=(st,on)=>{if(st.insertAdjacentHTML)st.insertAdjacentHTML('beforeend','<button class="roll" '+(on?'':'disabled')+'>🎲 Roll</button>')};
-const pawn=(x,y,p,face,k=1)=>`<g transform="translate(${x},${y}) scale(${k})" pointer-events="none"><ellipse cy="10" rx="11" ry="4" fill="#0007"/><path d="M-11 10Q-9 -4 0 -4Q9 -4 11 10Z" fill="var(--p${p})" stroke="#fff" stroke-width="2"/><circle cy="-9" r="10" fill="var(--p${p})" stroke="#fff" stroke-width="2"/><text y="-4.5" font-size="13" text-anchor="middle">${face}</text></g>`;
+const FACE=['🦊','🐼','🐶','🐱','🐸','🐵','🐯','🐰','🐨','🦁'],COL=['#4fc3ff','#ffa33a','#7bd389','#ff7b9c','#c59bff','#ffe066','#4ee0d0','#ff6b5e','#b8d94a','#f2f2f2'],rollBtn=(st,on)=>{if(st.insertAdjacentHTML)st.insertAdjacentHTML('beforeend','<button class="roll" '+(on?'':'disabled')+'>🎲 Roll</button>')};
+const pawn=(x,y,p,face,k=1)=>`<g transform="translate(${x},${y}) scale(${k})" pointer-events="none"><ellipse cy="13" rx="11" ry="3" fill="#0006"/><circle cy="-2" r="15" fill="#fff" stroke="${COL[p-1]}" stroke-width="4"/><text y="5" font-size="20" text-anchor="middle">${face}</text></g>`;
+// a fresh snakes & ladders layout from the game's seed, so every phone draws the same board
+function board(seed){
+  let x=seed;const r=n=>(x=(x*48271)%2147483647)%n,used={1:1,100:1},j={};
+  for(let made=0;made<15;){const a=2+r(98),b=2+r(98),lo=Math.min(a,b),hi=Math.max(a,b),d=Math.floor((hi-1)/10)-Math.floor((lo-1)/10);
+    if(used[a]||used[b]||d<1||d>4)continue;used[a]=used[b]=1;
+    if(made<7)j[lo]=hi;else j[hi]=lo;made++}
+  return j;
+}
 function walk(e,pts,delay){ // hop through every square, ending where the token is drawn
   if(!e||pts.length<2)return;
   const [X,Y]=pts[pts.length-1],f=[],T=(p,up=0)=>({transform:`translate(${p[0]-X}px,${p[1]-Y-up}px)`});
@@ -35,22 +43,25 @@ function walk(e,pts,delay){ // hop through every square, ending where the token 
   for(let i=1;i<pts.length;i++)setTimeout(()=>fx('hop'),delay+each*i);
 }
 const hands={key:'hc',title:'Hand Cricket',help:'Pick 1–6. Same number means out. Second batter chases the total.',
-  newState:f=>({bat:f,turn:f,pick:0,runs:[0,0],inn:1,msg:'Batter picks first',over:false,winner:0}),
-  valid:s=>Array.isArray(s.runs),
+  multi:true,
+  newState:(f,N=2)=>({n:N,bat:f,turn:f,done:0,pick:0,runs:Array(10).fill(0),msg:'Batter picks first',over:false,winner:0}),
+  valid:s=>Array.isArray(s.runs)&&!!s.n,
   apply(s,m,p){
     if(s.over||!(m>=1&&m<=6))return null;
-    const n=JSON.parse(JSON.stringify(s));
-    if(!s.pick){n.pick=m;n.turn=3-p;n.msg='Now the bowler picks';return n}
-    const b=s.bat,out=s.pick===m;n.pick=0;
+    const n=JSON.parse(JSON.stringify(s)),b=s.bat;
+    if(!s.pick){n.pick=m;n.turn=b%n.n+1;n.msg='Now player '+n.turn+' bowls';return n}
+    const out=s.pick===m;n.pick=0;
     if(!out)n.runs[b-1]+=s.pick;
     n.msg=out?'OUT! Both picked '+m:s.pick+' run'+(s.pick>1?'s':'');
-    const chase=n.inn===2&&n.runs[b-1]>n.runs[2-b];
-    if(out&&n.inn===1){n.inn=2;n.bat=3-b}else if(out||chase){n.over=true;n.winner=n.runs[0]===n.runs[1]?0:n.runs[0]>n.runs[1]?1:2}
+    const last=n.done===n.n-1,best=Math.max(...n.runs.slice(0,n.n).filter((_,i)=>i!==b-1));
+    if(out)n.done++;
+    if(n.done===n.n||(last&&n.runs[b-1]>best)){const r=n.runs.slice(0,n.n),top=Math.max(...r);n.over=true;n.winner=r.filter(v=>v===top).length>1?0:r.indexOf(top)+1}
+    else if(out)n.bat=b%n.n+1;
     n.turn=n.bat;return n;
   },
   ai:()=>1+rand(6),
   render(s,can,stage){
-    stage.innerHTML='<div style="text-align:center"><h1>'+s.runs[0]+' – '+s.runs[1]+'</h1><p>Innings '+s.inn+': player '+s.bat+' is batting<br><b>'+s.msg+'</b></p><div class="row">'+[1,2,3,4,5,6].map(i=>'<button data-n="'+i+'" style="font-size:24px;width:72px" '+(can?'':'disabled')+'>'+i+'</button>').join('')+'</div></div>';
+    stage.innerHTML='<div style="text-align:center"><h1>'+s.runs.slice(0,s.n).map((r,i)=>FACE[i]+' '+r).join('  ')+'</h1><p>Player '+s.bat+' is batting<br><b>'+s.msg+'</b></p><div class="row">'+[1,2,3,4,5,6].map(i=>'<button data-n="'+i+'" style="font-size:24px;width:72px" '+(can?'':'disabled')+'>'+i+'</button>').join('')+'</div></div>';
     stage.onclick=e=>{const n=e.target.dataset.n;if(n)Online.play(+n)};
   }};
 
@@ -58,30 +69,32 @@ const hands={key:'hc',title:'Hand Cricket',help:'Pick 1–6. Same number means o
 function race(key,title,help,N,cols,jump,o={}){
   const rows=Math.ceil(N/cols),S=400/cols;
   const at=n=>{if(N<100){const i=Math.max(n,1)-1,w=N/5,r=Math.floor(i/w),j=i%w,c=r%2?w-1-j:j;return [30+c*340/(w-1),350-r*76+Math.sin(j/(w-1)*6.28)*(r%2?-18:18)]}const i=Math.max(n,1)-1,r=Math.floor(i/cols),c=r%2?cols-1-i%cols:i%cols;return [c*S+S/2,(rows-1-r)*S+S/2+(400-rows*S)/2]};
-  return {key,title,help,
-    newState:f=>({p:[0,0],m:[0,0],skip:0,turn:f,die:0,msg:'Tap the board to roll',over:false,winner:0}),
-    valid:s=>Array.isArray(s.p),
+  return {key,title,help,multi:true,
+    newState:(f,N=2)=>({n:N,seed:1+rand(1e9),p:Array(10).fill(0),m:Array(10).fill(0),sk:[],turn:f,die:0,msg:'Tap the board to roll',over:false,winner:0}),
+    valid:s=>Array.isArray(s.p)&&!!s.seed,
     apply(s,mv,me){
       if(s.over)return null;
       const n=JSON.parse(JSON.stringify(s)),i=me-1,d=1+rand(6);
+      if(key==='sl')jump=board(s.seed);
       let to=n.p[i]+d,again=d===6,msg='Rolled '+d;
       if(to>N)to=o.money?N:n.p[i];
       if(jump[to]){msg+=jump[to]>to?' — climbed ahead!':' — slid back!';to=jump[to]}
       const e=(o.events||{})[to];
-      if(e){msg+=' — '+e[0];if(e[1]==='skip')again=false,n.skip=me;else if(o.money)n.m[i]+=e[1];else to=Math.max(1,Math.min(N,to+e[1]))}
+      if(e){msg+=' — '+e[0];if(e[1]==='skip')again=false,n.sk[i]=1;else if(o.money)n.m[i]+=e[1];else to=Math.max(1,Math.min(N,to+e[1]))}
       n.p[i]=to;n.die=d;n.k=(n.k||0)+1;n.msg=msg;
       if(to===N){
         n.over=true;
-        if(o.money){n.m[i]+=200;n.winner=n.m[0]===n.m[1]?0:n.m[0]>n.m[1]?1:2}else n.winner=me;
+        if(o.money){n.m[i]+=200;const m=n.m.slice(0,n.n),top=Math.max(...m);n.winner=m.filter(v=>v===top).length>1?0:m.indexOf(top)+1}else n.winner=me;
       }
-      let next=again?me:3-me;
-      if(n.skip===next&&next!==me){n.skip=0;next=me}
+      let next=me;
+      if(!again){next=me%n.n+1;while(n.sk[next-1]){n.sk[next-1]=0;next=next%n.n+1}}
       n.turn=next;return n;
     },
     ai:()=>1,
     render(s,can,stage){
       const th={tr:['#1c7ec2','#f4d58d','✈️','🌴 🏝️ ⛵ 🐬 🏔️ 🗼'],dr:['#4c9a45','#3d4148','🚗','🌳 🏠 🌲 ⛽ 🌻 🏁'],mo:['#0f5c46','#c9971f','🧑','💰 🏦 💎 🪙 📈 🏆']}[key];
       let h='';
+      if(key==='sl')jump=board(s.seed);
       if(th){
         let d='M'+at(1);for(let k=2;k<=N;k++){const [u,v]=at(k-1),[x,y]=at(k);d+=(k-1)%(N/5)?' L'+[x,y]:` Q${u>200?412:-12},${(v+y)/2} ${x},${y}`}
         const L=(w,c,a='')=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${a}/>`;
@@ -89,7 +102,7 @@ function race(key,title,help,N,cols,jump,o={}){
         th[3].split(' ').forEach((e,i)=>h+=T(40+i*64,i%2?312-76*(i%4):388-76*(i%4),e,22));
         for(let k=1;k<=N;k++){const [x,y]=at(k),e=(o.events||{})[k];h+=C(x,y,e?15:11,e?'#fff':'#fffc',e?'stroke="#ffd54a" stroke-width="3"':'')+T(x,y+(e?6:4),e?e[2]:k,e?17:10,'#222')}
       }else{
-        const P=['#ffd166','#ef7b7b','#7bd389','#6fb7ee','#f6f1e1'];
+        const P=[['#ffd166','#ef7b7b','#7bd389','#6fb7ee','#f6f1e1'],['#bde0fe','#a2d2ff','#ffc8dd','#ffafcc','#cdb4db'],['#d8f3dc','#b7e4c7','#95d5b2','#ffe8a1','#fefae0'],['#ffcdb2','#ffb4a2','#e5989b','#f6e7cb','#d9c6f0']][s.seed%4];
         for(let k=1;k<=N;k++){const [x,y]=at(k);h+=R(x-20,y-20,40,P[k%5])+T(x-9,y-8,k,11,'#333')}
         for(const a in jump){const [x,y]=at(+a),[u,v]=at(jump[a]),dx=u-x,dy=v-y,l=Math.hypot(dx,dy),px=-dy/l,py=dx/l;
           const line=(x1,y1,x2,y2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#8a4f1d" stroke-width="5" stroke-linecap="round"/>`;
@@ -97,13 +110,15 @@ function race(key,title,help,N,cols,jump,o={}){
           else{const col=['#2f9e44','#7b3fc4','#d9480f','#0b7285'][a%4],d=`M${x},${y} C${x+dx*.3+px*40},${y+dy*.3+py*40} ${x+dx*.7-px*40},${y+dy*.7-py*40} ${u},${v}`;
             h+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="12" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#ffe066" stroke-width="4" stroke-dasharray="3 10"/>`+C(x,y,11,col)+C(x-4,y-3,3,'#fff')+C(x+4,y-3,3,'#fff')+C(x-4,y-3,1.5,'#000')+C(x+4,y-3,1.5,'#000')}}
       }
-      s.p.forEach((p,i)=>{const [x,y]=at(p);h+=`<g data-k="${key}${i}">`+pawn(x+(i?9:-9),y+2,i+1,key==='dr'?['🚗','🚙'][i]:FACE[i],1.15)+'</g>'});
-      h+=R(-10,401,420,'#160f2e').replace('height="420"','height="19"')+T(200,415,s.msg+(o.money?`  |  ₹${s.m[0]} vs ₹${s.m[1]}`:''),13,'#fff');
+      const P2=s.p.slice(0,s.n),off=i=>{const g=P2.map((q,k)=>k).filter(k=>P2[k]===P2[i]),m=g.indexOf(i),row=m/5|0,len=Math.min(g.length-row*5,5);return [(m%5-(len-1)/2)*Math.min(18,60/len),-row*14]};
+      const spot=(n,i)=>{const [x,y]=at(n),[dx,dy]=off(i);return [x+dx,y+dy+2]};
+      P2.forEach((p,i)=>{const [x,y]=spot(p,i);h+=`<g data-k="${key}${i}">`+pawn(x,y,i+1,FACE[i],P2.length>5?.85:1.1)+'</g>'});
+      h+=R(-10,401,420,'#160f2e').replace('height="420"','height="19"')+T(200,415,s.msg+(o.money?' | '+P2.map((_,i)=>FACE[i]+'₹'+s.m[i]).join(' '):''),o.money&&s.n>4?8:13,'#fff');
       stage.innerHTML=svg(420,`<g transform="translate(10,0)">${h}</g>`);
       const wait=dice(key,s.k,s.die);
-      s.p.forEach((p,i)=>{const o=last[key+i];last[key+i]=p;if(o===undefined||p<=0||o===p||(!p&&o))return;
+      P2.forEach((p,i)=>{const o=last[key+i];last[key+i]=p;if(o===undefined||p<=0||o===p||(!p&&o))return;
         const q=[o];if(wait){for(let j=o+1;j<=Math.min(o+s.die,N);j++)q.push(j)}if(q[q.length-1]!==p)q.push(p);
-        walk(stage.querySelector(`[data-k="${key}${i}"]`),q.map(n=>{const [x,y]=at(n);return [x+(i?7:-7),y+5]}),wait)});
+        walk(stage.querySelector(`[data-k="${key}${i}"]`),q.map(n=>spot(n,i)),wait)});
       rollBtn(stage,can);stage.onclick=()=>Online.play(1);
     }};
 }
@@ -112,45 +127,65 @@ function race(key,title,help,N,cols,jump,o={}){
 const path=[];
 [[6,1,6,5],[5,6,0,6],[0,7,0,7],[0,8,5,8],[6,9,6,14],[7,14,7,14],[8,14,8,9],[9,8,14,8],[14,7,14,7],[14,6,9,6],[8,5,8,0],[7,0,7,0],[6,0,6,0]].forEach(([a,b,c,d])=>{
   const n=Math.max(Math.abs(c-a),Math.abs(d-b));for(let i=0;i<=n;i++)path.push([a+Math.sign(c-a)*i,b+Math.sign(d-b)*i])});
-const abs=(p,k)=>(k+p*26)%52,SAFE=[0,8,13,21,26,34,39,47];
-const movable=(s,p,d)=>[0,1,2,3].filter(i=>{const k=s.t[p-1][i];return k<0?d===6:k+d<=56});
-const ludo={key:'lu',title:'Ludo',help:'Tap to roll, then tap a token. A 6 brings a token out.',
-  newState:f=>({t:[[-1,-1,-1,-1],[-1,-1,-1,-1]],turn:f,die:0,last:0,over:false,winner:0}),
-  valid:s=>Array.isArray(s.t),
+const SAFE=[0,8,13,21,26,34,39,47];
+// up to 4 players use the classic board, 5-10 use a round one
+const len=n=>n>4?n*8:52,quad=(n,p)=>n===2?p*2:p,abs=(n,p,k)=>(k+(n>4?p*8:quad(n,p)*13))%len(n);
+const safe=(n,a)=>n>4?a%4===0:SAFE.includes(a);
+const polar=(r,a)=>[112.5+r*Math.cos(a),112.5+r*Math.sin(a)];
+function spot(n,p,i,k){
+  const L=len(n);
+  if(n>4){const step=2*Math.PI/L,a=p*8*step;
+    if(k<0){const [x,y]=polar(66,a+4*step);return [x+(i%2?6:-6),y+(i>1?6:-6)]}
+    if(k===L+4){const [x,y]=polar(27,a);return [x+i-1.5,y]}
+    return k>L-2?polar(100-(k-L+2)*11,a):polar(103,abs(n,p,k)*step)}
+  const q=quad(n,p),h=k-L+2;let r,c;
+  if(k<0){r=(q>1?11:2)+(i>>1)*1.5;c=(q===1||q===2?11:2)+i%2*1.5}
+  else if(k===L+4){[r,c]=[[7,6],[6,7],[7,8],[8,7]][q];return [c*15+4+i*2.5,r*15+7.5]}
+  else if(k>L-2)[r,c]=[[7,h],[h,7],[7,14-h],[14-h,7]][q];
+  else [r,c]=path[abs(n,p,k)];
+  return [c*15+7.5+(k<0?0:i-1.5),r*15+7.5];
+}
+const movable=(s,p,d)=>[0,1,2,3].filter(i=>{const k=s.t[p-1][i];return k<0?d===6:k+d<=len(s.n)+4});
+const ludo={key:'lu',title:'Ludo',multi:true,fixed:true,help:'Tap to roll, then tap a token. A 6 brings a token out.',
+  newState:(f,N=2)=>({n:N,t:Array.from({length:N},()=>[-1,-1,-1,-1]),turn:f,die:0,last:0,over:false,winner:0}),
+  valid:s=>Array.isArray(s.t)&&!!s.n,
   apply(s,m,p){
-    if(s.over)return null;
-    const n=JSON.parse(JSON.stringify(s));
-    if(!n.die){const d=1+rand(6);n.last=d;n.k=(n.k||0)+1;if(movable(n,p,d).length)n.die=d;else n.turn=3-p;return n}
+    if(s.over||p>s.n)return null;
+    const n=JSON.parse(JSON.stringify(s)),N=s.n,L=len(N),next=p%N+1;
+    if(!n.die){const d=1+rand(6);n.last=d;n.k=(n.k||0)+1;if(movable(n,p,d).length)n.die=d;else n.turn=next;return n}
     if(!movable(n,p,n.die).includes(m))return null;
     const t=n.t[p-1],k=t[m]<0?0:t[m]+n.die;t[m]=k;
-    let bonus=n.die===6||k===56;
-    if(k<=50){const a=abs(p-1,k),o=n.t[2-p];if(!SAFE.includes(a))o.forEach((q,i)=>{if(q>=0&&q<=50&&abs(2-p,q)===a){o[i]=-1;bonus=true}})}
-    if(t.every(q=>q===56)){n.over=true;n.winner=p}
-    n.die=0;n.turn=bonus?p:3-p;return n;
+    let bonus=n.die===6||k===L+4;
+    if(k<=L-2){const a=abs(N,p-1,k);if(!safe(N,a))n.t.forEach((o,r)=>{if(r!==p-1)o.forEach((q,i)=>{if(q>=0&&q<=L-2&&abs(N,r,q)===a){o[i]=-1;bonus=true}})})}
+    if(t.every(q=>q===L+4)){n.over=true;n.winner=p}
+    n.die=0;n.turn=bonus?p:next;return n;
   },
   ai(s,p){
     if(!s.die)return 0;
-    const score=i=>{const k=s.t[p-1][i],x=this.apply(s,i,p),hit=x.t[2-p].filter(q=>q<0).length>s.t[2-p].filter(q=>q<0).length;return (hit?200:0)+(k<0?100:k+s.die===56?150:k)+Math.random()};
+    const home=x=>x.t.flat().filter(q=>q<0).length;
+    const score=i=>{const k=s.t[p-1][i],x=this.apply(s,i,p);return (home(x)>home(s)?200:0)+(k<0?100:k)+Math.random()};
     return movable(s,p,s.die).sort((a,b)=>score(b)-score(a))[0];
   },
   render(s,can,stage){
-    let h=R(0,0,90,'var(--p1)','opacity=".25"')+R(135,135,90,'var(--p2)','opacity=".25"');
-    path.forEach(([r,c],i)=>{h+=R(c*15,r*15,15,i===0?'var(--p1)':i===26?'var(--p2)':'var(--bg)','stroke="var(--line)"')+(SAFE.includes(i)?T(c*15+7.5,r*15+11,'★'):'')});
-    for(let i=1;i<6;i++)h+=R(i*15,105,15,'var(--p1)','opacity=".6"')+R((14-i)*15,105,15,'var(--p2)','opacity=".6"');
+    const N=s.n,L=len(N);let h='';
+    const sq=(x,y,w,f,o='')=>R(x-w/2,y-w/2,w,f,'stroke="var(--line)" '+o);
+    if(N>4){const w=Math.min(11,600/L);
+      for(let a=0;a<L;a++){const [x,y]=polar(103,a*2*Math.PI/L);h+=sq(x,y,w,a%8?'var(--bg)':COL[a/8])+(a%8===4?T(x,y+3,'★',8):'')}
+      for(let p=0;p<N;p++){for(let k=L-1;k<L+4;k++){const [x,y]=spot(N,p,0,k);h+=sq(x,y,10,COL[p],'opacity=".7"')}const [x,y]=polar(66,(p*8+4)*2*Math.PI/L);h+=C(x,y,14,COL[p],'opacity=".35"')}
+    }else{
+      for(let p=0;p<N;p++){const q=quad(N,p);h+=R(q===1||q===2?135:0,q>1?135:0,90,COL[p],'opacity=".25"')}
+      path.forEach(([r,c],i)=>{h+=R(c*15,r*15,15,'var(--bg)','stroke="var(--line)"')+(SAFE.includes(i)?T(c*15+7.5,r*15+11,'★'):'')});
+      for(let p=0;p<N;p++){const [x,y]=spot(N,p,1.5,0);h+=sq(x,y,15,COL[p]);for(let k=L-1;k<L+4;k++){const [u,v]=spot(N,p,1.5,k);h+=sq(u,v,15,COL[p],'opacity=".7"')}}
+    }
     s.t.forEach((t,p)=>t.forEach((k,i)=>{
-      let r,c;
-      if(k<0){r=(p?11:2)+(i>>1)*1.5;c=(p?11:2)+i%2*1.5}
-      else if(k>50){r=7;c=p?14-(k-50):k-50;if(k===56){r=6.4+i*.4;c=p?7.8:6.2}}
-      else [r,c]=path[abs(p,k)];
-      const on=can&&s.die&&s.turn===p+1&&movable(s,p+1,s.die).includes(i);
-      const X=c*15+7.5+(k>=0?i-1.5:0),Y=r*15+7.5;
-      h+=`<g data-k="l${p}${i}">`+(on?C(X,Y,10,'#fff6','class="pulse"'):'')+pawn(X,Y,p+1,FACE[p],.62)+C(X,Y-2,9,'transparent',`data-m="${i}" data-p="${p+1}"`)+'</g>';
+      const on=can&&s.die&&s.turn===p+1&&movable(s,p+1,s.die).includes(i),[X,Y]=spot(N,p,i,k);
+      h+=`<g data-k="l${p}${i}">`+(on?C(X,Y,10,'#fff6','class="pulse"'):'')+pawn(X,Y,p+1,FACE[p],N>4?.42:.55)+C(X,Y,N>4?7:9,'transparent',`data-m="${i}" data-p="${p+1}"`)+'</g>';
     }));
-    h+=T(112,117,s.die||s.last||'',22);
+    h+=T(112,117,s.die||s.last||'',20);
     stage.innerHTML=svg(225,h);dice('lu',s.k,s.last);
     s.t.forEach((t,p)=>t.forEach((k,i)=>{const id='l'+p+i,o=last[id];last[id]=k;if(o===undefined||o===k)return;
       const q=[];if(o>=0&&k>o)for(let j=o;j<=k;j++)q.push(j);else q.push(o,k);
-      walk(stage.querySelector(`[data-k="${id}"]`),q.map(j=>{const [r,c]=j<0?[(p?11:2)+(i>>1)*1.5,(p?11:2)+i%2*1.5]:j>50?[7,p?14-(j-50):j-50]:path[abs(p,j)];return [c*15+7.5+(j>=0?i-1.5:0),r*15+7.5]}),k<0?900:0)}));
+      walk(stage.querySelector(`[data-k="${id}"]`),q.map(j=>spot(N,p,i,j)),k<0?900:0)}));
     rollBtn(stage,can&&!s.die);stage.onclick=e=>{const d=e.target.dataset;if(!s.die)Online.play(0);else if(+d.p===s.turn)Online.play(+d.m)};
   }};
 
@@ -254,14 +289,20 @@ function pmoves(b){
   return out;
 }
 const solitaire={key:'so',title:'Solitaire',help:'Jump pegs to remove them. Try to finish with one.',
-  newState:()=>({b:Array.from({length:49},(_,i)=>{const r=Math.floor(i/7),c=i%7;return (r<2||r>4)&&(c<2||c>4)?'x':i===24?'0':'1'}).join(''),turn:1,over:false,winner:0}),
-  valid:s=>typeof s.b==='string'&&s.b.length===49,
-  apply(s,m){
-    const v=pmoves(s.b).find(x=>x.f===m.f&&x.t===m.t);if(!v)return null;
+  multi:true,
+  newState(f,N=2){return {n:N,b:Array.from({length:49},(_,i)=>{const r=Math.floor(i/7),c=i%7;return (r<2||r>4)&&(c<2||c>4)?'x':i===24?'0':'1'}).join(''),turn:f,sc:Array(10).fill(0),done:0,over:false,winner:0}},
+  valid:s=>typeof s.b==='string'&&!!s.n,
+  apply(s,m,p){
+    const v=!s.over&&pmoves(s.b).find(x=>x.f===m.f&&x.t===m.t);if(!v)return null;
     const b=s.b.split('');b[v.f]=b[v.x]='0';b[v.t]='1';
-    const n=b.join(''),over=!pmoves(n).length;
-    return {b:n,turn:1,over,winner:over&&count(n,1)===1?1:0};
+    const n=JSON.parse(JSON.stringify(s));n.b=b.join('');
+    if(pmoves(n.b).length)return n;
+    n.sc[p-1]=count(n.b,1);n.done++;
+    if(n.done>=n.n){const r=n.sc.slice(0,n.n),low=Math.min(...r);n.over=true;n.winner=r.filter(x=>x===low).length>1?0:r.indexOf(low)+1}
+    else{n.turn=p%n.n+1;n.b=this.newState(1).b}
+    return n;
   },
+  ai(s){return pick(pmoves(s.b))},
   render(s,can,stage){
     const ms=can?pmoves(s.b):[];let h='';
     for(let i=0;i<49;i++)if(s.b[i]!=='x')h+=C(i%7*56+32,Math.floor(i/7)*56+32,s.b[i]==='1'?20:9,s.b[i]==='1'?'var(--p1)':'var(--line)',`data-i="${i}" stroke="var(--fg)" stroke-width="${sel===i?4:0}"`);

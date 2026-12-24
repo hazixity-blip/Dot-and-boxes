@@ -34,6 +34,10 @@ let uid='';
 try{uid=localStorage.getItem('dab-uid')||'';if(!uid){uid=rnd()+rnd();localStorage.setItem('dab-uid',uid)}}catch(e){}
 if(!uid)uid=rnd()+rnd();
 let G=null;
+const COL=['#4fc3ff','#ffa33a','#7bd389','#ff7b9c','#c59bff','#ffe066','#4ee0d0','#ff6b5e','#b8d94a','#f2f2f2'],FACES=['🦊','🐼','🐶','🐱','🐸','🐵','🐯','🐰','🐨','🦁'];
+const seats=d=>Math.max(2,[1,2,3,4,5,6,7,8,9,10].filter(k=>uidAt(d,k)).length);
+const size=()=>E.mode==='on'?Math.max(seats(E.info),(E.state&&E.state.n)||2):(E.state&&E.state.n)||2;
+let count=2;
 const E={mode:'ai',state:null,ref:null,me:0,room:null,info:{},prevP2:null,presMe:0,chatRef:null,connRef:null,unread:0,w:[0,0,0],first:1,waiting:false,toastT:null,aiT:null};
 const myName=()=>$('nick').value.trim().slice(0,12);
 function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(E.toastT);E.toastT=setTimeout(()=>{el.hidden=true},3500)}
@@ -42,6 +46,11 @@ const teamOf=(d,t)=>[1,2,3,4,5,6,7,8,9,10].filter(k=>(k%2?1:2)===t&&uidAt(d,k));
 const upNext=(d,t)=>{const m=teamOf(d,t);return m[(d['tc'+t]||0)%(m.length||1)]};
 const seatName=k=>E.info[(k<3?'p':'x')+k+'n']||'Player '+k;
 function pname(t){
+  if(G.multi){
+    if(E.mode==='ai')return t===1?'You':'Computer';
+    if(E.mode==='on')return E.me===t?'You':seatName(t);
+    return 'Player '+t;
+  }
   if(E.mode==='on'&&teamOf(E.info,t).length>1)return (E.me===t?'Your team':'Team '+t)+' ('+teamOf(E.info,t).length+')';
   if(E.mode==='ai')return t===1?'You':'Computer';
   if(E.mode==='on'){
@@ -56,7 +65,7 @@ function canPlay(){
   const s=E.state;
   if(!s||s.over)return false;
   if(E.mode==='ai')return s.turn===1;
-  if(E.mode==='on')return !!E.ref&&E.me>0&&E.me===s.turn&&!E.waiting&&upNext(E.info,s.turn)===E.seat;
+  if(E.mode==='on')return !!E.ref&&E.me>0&&E.me===s.turn&&!E.waiting&&(G.multi||upNext(E.info,s.turn)===E.seat);
   return true;
 }
 function statusText(){
@@ -73,7 +82,7 @@ function statusText(){
     if(!E.ref)return 'Tap “Invite a friend” to start';
     if(E.waiting)return 'Waiting for a friend to join…';
     if(!E.me)return 'Watching the game';
-    const k=upNext(E.info,s.turn);return k===E.seat?'Your turn':seatName(k)+'’s turn'+(s.turn===E.me?' (your team)':'');
+    const k=G.multi?s.turn:upNext(E.info,s.turn);return k===E.seat?'Your turn':seatName(k)+'’s turn'+(!G.multi&&s.turn===E.me?' (your team)':'');
   }
   if(E.mode==='ai')return s.turn===1?'Your turn':'Computer is thinking…';
   return 'Player '+s.turn+'’s turn';
@@ -81,13 +90,13 @@ function statusText(){
 function render(){
   const s=E.state;
   if(!s)return;
-  $('n1').textContent=pname(1);$('n2').textContent=pname(2);
-  const w=E.mode==='on'?[0,E.info.w1||0,E.info.w2||0]:E.w;
-  $('c1').textContent=w[1];$('c2').textContent=w[2];
-  $('s1').classList.toggle('on',!s.over&&s.turn===1);
-  $('s2').classList.toggle('on',!s.over&&s.turn===2);
+  const N=G.multi?size():2;
+  $('score').innerHTML=Array.from({length:N},(_,k)=>{const t=k+1,w=E.mode==='on'?E.info['w'+t]||0:E.w[t];
+    return '<div class="pill'+(!s.over&&s.turn===t?' on':'')+'" data-f="'+FACES[k]+'" style="color:'+COL[k]+'"><span></span><b>'+w+'</b></div>'}).join('');
+  [...$('score').children].forEach((el,k)=>el.firstChild.textContent=pname(k+1));
+  if($('count'))$('count').hidden=E.mode!=='2p';
   $('status').textContent=statusText();
-  $('status').style.color=s.over?'var(--fg)':(E.mode==='on'&&(!E.ref||E.waiting||!E.me)?'var(--muted)':'var(--p'+s.turn+')');
+  $('status').style.color=s.over?'var(--fg)':(E.mode==='on'&&(!E.ref||E.waiting||!E.me)?'var(--muted)':COL[s.turn-1]);
   G.render(s,canPlay(),$('stage'));
   ['mAI','m2','mOn'].forEach(id=>{const m=id==='mAI'?'ai':id==='m2'?'2p':'on';$(id).classList.toggle('sel',E.mode===m)});
   $('onl').hidden=E.mode!=='on';
@@ -97,13 +106,13 @@ function setLocal(ns){
   E.state=ns;
   if(ns.over&&!was&&ns.winner>0)E.w[ns.winner]++;
   render();
-  if(E.mode==='ai'&&!ns.over&&ns.turn===2){clearTimeout(E.aiT);E.aiT=setTimeout(aiMove,550)}
+  if(E.mode==='ai'&&!ns.over&&ns.turn!==1){clearTimeout(E.aiT);E.aiT=setTimeout(aiMove,550)}
 }
 function aiMove(){
   const s=E.state;
-  if(E.mode!=='ai'||!s||s.over||s.turn!==2)return;
-  const mv=G.ai(s,2);
-  const ns=G.apply(s,mv,2);
+  if(E.mode!=='ai'||!s||s.over||s.turn===1)return;
+  const mv=G.ai(s,s.turn);
+  const ns=G.apply(s,mv,s.turn);
   if(ns)setLocal(ns);
 }
 E.play=function(move){
@@ -113,7 +122,8 @@ E.play=function(move){
     E.ref.transaction(cur=>{
       if(!cur||!cur.st)return cur;
       let x;try{x=JSON.parse(cur.st)}catch(e){return}
-      if(x.over||x.turn!==E.me||upNext(cur,x.turn)!==E.seat)return;
+      if(x.over||x.turn!==E.me||(!G.multi&&upNext(cur,x.turn)!==E.seat))return;
+      if(G.multi&&!G.fixed)x.n=Math.max(x.n||2,seats(cur));
       const ns=G.apply(x,move,E.me);
       if(ns&&ns.turn!==x.turn)cur["tc"+x.turn]=(cur["tc"+x.turn]||0)+1;
       if(!ns)return;
@@ -131,15 +141,17 @@ function newGame(){
     if(!E.ref||!E.me)return;
     E.ref.transaction(cur=>{
       if(!cur)return cur;
-      cur.first=3-(cur.first||2);
-      cur.st=JSON.stringify(G.newState(cur.first));cur.seq=(cur.seq||0)+1;
+      const N=G.multi?seats(cur):2;
+      cur.first=(cur.first||N)%N+1;
+      cur.st=JSON.stringify(G.newState(cur.first,N));cur.seq=(cur.seq||0)+1;
       return cur;
     });
   }else{
-    E.first=3-E.first;
+    const N=G.multi&&E.mode==='2p'?count:2;
+    E.first=E.first%N+1;
     clearTimeout(E.aiT);
     E.state=null;
-    setLocal(G.newState(E.first));
+    setLocal(G.newState(E.first,N));
   }
 }
 function setPresence(){
@@ -198,7 +210,7 @@ function join(code){
     if(!d)return;
     E.info=d;
     E.seat=[1,2,3,4,5,6,7,8,9,10].find(k=>uidAt(d,k)===uid)||0;
-    E.me=E.seat?(E.seat%2?1:2):0;
+    E.me=!E.seat?0:G.multi?E.seat:(E.seat%2?1:2);
     E.waiting=!d.p2;
     if(E.me>0&&E.presMe!==E.me){E.presMe=E.me;setPresence()}
     if(E.prevP2===null){if(E.me===2)toast('Connected to '+(d.p1n||'your friend')+'’s game')}
@@ -223,22 +235,25 @@ function invite(){
   else $('oinfo').textContent=url;
 }
 function setMode(m){
-  leave();E.mode=m;E.w=[0,0,0];E.first=1;
+  leave();E.mode=m;E.w=Array(11).fill(0);E.first=1;
   E.state=null;
-  setLocal(G.newState(1));
+  setLocal(G.newState(1,G.multi&&m==='2p'?count:2));
 }
 E.start=function(g){
   G=g;
   document.title=G.title;
   $('app').innerHTML='<a href="index.html" style="font-size:13px;text-decoration:none">← All games</a>'+
   '<h1>'+G.title+'</h1><p class="sub">'+G.help+'</p>'+
-  '<div class="score"><div class="pill p1" id="s1"><span id="n1"></span><b id="c1">0</b></div><div class="pill p2" id="s2"><span id="n2"></span><b id="c2">0</b></div></div>'+
+  '<div class="score" id="score" style="flex-wrap:wrap;justify-content:center"></div>'+
+  (G.multi?'<select id="count" aria-label="Number of players">'+[2,3,4,5,6,7,8,9,10].map(n=>'<option value="'+n+'"'+(n===count?' selected':'')+'>'+n+' players</option>').join('')+'</select>':'')+
+  '<style>.pill[data-f]::before{content:attr(data-f)!important}</style>'+
   '<div id="status"></div><div id="stage"></div>'+
   '<div class="row" id="onl" hidden><input id="nick" maxlength="12" placeholder="Your name" aria-label="Your name" style="width:100px"><button id="join">Invite friends</button><button id="chatBtn" hidden>💬</button><span class="lbl" id="oinfo"></span></div>'+
   '<div class="row">'+(G.ai?'<button id="mAI">vs Computer</button>':'<button id="mAI" hidden></button>')+'<button id="m2">2–10 Players</button><button id="mOn">Online (2–10)</button><button id="again">New game</button></div>'+
   '<div id="toast" hidden></div>'+
   '<div id="chat" hidden><div class="crow" style="margin:0 0 6px;justify-content:space-between"><b>Chat</b><button id="chatClose" style="padding:2px 10px">✕</button></div><div id="msgs"></div><div class="crow"><input id="cin" maxlength="200" placeholder="Type a message"><button id="csend">Send</button></div></div>';
   try{$('nick').value=localStorage.getItem('dab-name')||''}catch(e){}
+  if(G.multi)$('count').onchange=e=>{count=+e.target.value;setMode('2p')};
   $('mAI').onclick=()=>setMode('ai');
   $('m2').onclick=()=>setMode('2p');
   $('mOn').onclick=()=>setMode('on');
