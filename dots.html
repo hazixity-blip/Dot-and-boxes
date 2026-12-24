@@ -87,7 +87,7 @@ let uid='';
 try{uid=localStorage.getItem('dab-uid')||''}catch(e){}
 const rnd=()=>Math.random().toString(36).slice(2,8);
 if(!uid){uid=rnd()+rnd();try{localStorage.setItem('dab-uid',uid)}catch(e){}}
-const $=id=>document.getElementById(id),svg=$('board'),W=440,P=24;
+const $=id=>document.getElementById(id),svg=$('board'),W=440,P=12;
 svg.setAttribute('viewBox','0 0 '+W+' '+W);
 let g,mode='ai',local=2,ref=null,chatRef=null,room=null,info={},me=0,unread=0,toastT;
 const fresh=(N,n,first=1)=>({N,n,turn:first,first,seq:0,h:Array((N+1)*N).fill(0),v:Array(N*(N+1)).fill(0),own:Array(N*N).fill(0),last:''});
@@ -198,7 +198,7 @@ function invite(){
   else $('oinfo').textContent=url;
 }
 svg.onclick=e=>{const d=e.target.dataset;if(!d.t||(mode==='ai'&&g.turn===2)||(mode==='on'&&(!ref||me!==g.turn||g.n<2)))return;play(d.t,+d.r,+d.c)};
-$('sizes').innerHTML=[4,5,6,8,10,12].map(d=>`<button data-d="${d}">${d}×${d}</button>`).join('');
+$('sizes').innerHTML=[5,6,8,10,12,16,20].map(d=>`<button data-d="${d}">${d}×${d}</button>`).join('');
 $('sizes').onclick=e=>{const d=e.target.dataset.d;if(d)newGame(d-1)};
 $('count').innerHTML='<span class="lbl">Players:</span>'+[2,3,4,5,6,7,8,9,10].map(n=>`<button data-p="${n}">${n}</button>`).join('');
 $('count').onclick=e=>{const p=e.target.dataset.p;if(p){local=+p;newGame()}};
@@ -213,5 +213,7 @@ const rq=new URLSearchParams(location.search).get('room');
 if(rq){mode='on';join(rq)}
 </script>
 <script src="theme.js"></script>
+<script src="calm.js"></script>
+<script src="fit.js"></script>
 </body>
 </html>

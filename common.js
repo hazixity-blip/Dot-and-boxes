@@ -37,7 +37,12 @@ let G=null;
 const E={mode:'ai',state:null,ref:null,me:0,room:null,info:{},prevP2:null,presMe:0,chatRef:null,connRef:null,unread:0,w:[0,0,0],first:1,waiting:false,toastT:null,aiT:null};
 const myName=()=>$('nick').value.trim().slice(0,12);
 function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(E.toastT);E.toastT=setTimeout(()=>{el.hidden=true},3500)}
+const uidAt=(d,k)=>d[(k<3?'p':'x')+k];
+const teamOf=(d,t)=>[1,2,3,4,5,6,7,8,9,10].filter(k=>(k%2?1:2)===t&&uidAt(d,k));
+const upNext=(d,t)=>{const m=teamOf(d,t);return m[(d['tc'+t]||0)%(m.length||1)]};
+const seatName=k=>E.info[(k<3?'p':'x')+k+'n']||'Player '+k;
 function pname(t){
+  if(E.mode==='on'&&teamOf(E.info,t).length>1)return (E.me===t?'Your team':'Team '+t)+' ('+teamOf(E.info,t).length+')';
   if(E.mode==='ai')return t===1?'You':'Computer';
   if(E.mode==='on'){
     if(E.me===t)return 'You';
@@ -51,7 +56,7 @@ function canPlay(){
   const s=E.state;
   if(!s||s.over)return false;
   if(E.mode==='ai')return s.turn===1;
-  if(E.mode==='on')return !!E.ref&&E.me>0&&E.me===s.turn&&!E.waiting;
+  if(E.mode==='on')return !!E.ref&&E.me>0&&E.me===s.turn&&!E.waiting&&upNext(E.info,s.turn)===E.seat;
   return true;
 }
 function statusText(){
@@ -68,7 +73,7 @@ function statusText(){
     if(!E.ref)return 'Tap “Invite a friend” to start';
     if(E.waiting)return 'Waiting for a friend to join…';
     if(!E.me)return 'Watching the game';
-    return s.turn===E.me?'Your turn':pname(s.turn)+'’s turn';
+    const k=upNext(E.info,s.turn);return k===E.seat?'Your turn':seatName(k)+'’s turn'+(s.turn===E.me?' (your team)':'');
   }
   if(E.mode==='ai')return s.turn===1?'Your turn':'Computer is thinking…';
   return 'Player '+s.turn+'’s turn';
@@ -108,8 +113,9 @@ E.play=function(move){
     E.ref.transaction(cur=>{
       if(!cur||!cur.st)return cur;
       let x;try{x=JSON.parse(cur.st)}catch(e){return}
-      if(x.over||x.turn!==E.me)return;
+      if(x.over||x.turn!==E.me||upNext(cur,x.turn)!==E.seat)return;
       const ns=G.apply(x,move,E.me);
+      if(ns&&ns.turn!==x.turn)cur["tc"+x.turn]=(cur["tc"+x.turn]||0)+1;
       if(!ns)return;
       cur.st=JSON.stringify(ns);cur.seq=(cur.seq||0)+1;
       if(ns.over&&ns.winner>0)cur['w'+ns.winner]=(cur['w'+ns.winner]||0)+1;
@@ -137,7 +143,7 @@ function newGame(){
   }
 }
 function setPresence(){
-  if(!E.ref||E.me<1)return;
+  if(!E.ref||E.me<1||E.seat>2)return;
   const f=E.ref.child('p'+E.me+'on');
   f.set(true);f.onDisconnect().set(false);
 }
@@ -182,14 +188,17 @@ function join(code){
     if(!cur)return {p1:uid,p1n:nmx||'Player 1',p2:'',p2n:'',first:1,seq:0,st:JSON.stringify(G.newState(1))};
     if(cur.p1===uid){if(nmx)cur.p1n=nmx;return cur}
     if(cur.p2===uid){if(nmx)cur.p2n=nmx;return cur}
+    for(let k=3;k<=10;k++)if(cur['x'+k]===uid){if(nmx)cur['x'+k+'n']=nmx;return cur}
     if(!cur.p2){cur.p2=uid;cur.p2n=nmx||'Friend';return cur}
+    for(let k=3;k<=10;k++)if(!cur['x'+k]){cur['x'+k]=uid;cur['x'+k+'n']=nmx||'Player '+k;return cur}
     return cur;
   });
   E.ref.on('value',snap=>{
     const d=snap.val();
     if(!d)return;
     E.info=d;
-    E.me=d.p1===uid?1:d.p2===uid?2:0;
+    E.seat=[1,2,3,4,5,6,7,8,9,10].find(k=>uidAt(d,k)===uid)||0;
+    E.me=E.seat?(E.seat%2?1:2):0;
     E.waiting=!d.p2;
     if(E.me>0&&E.presMe!==E.me){E.presMe=E.me;setPresence()}
     if(E.prevP2===null){if(E.me===2)toast('Connected to '+(d.p1n||'your friend')+'’s game')}
@@ -225,8 +234,8 @@ E.start=function(g){
   '<h1>'+G.title+'</h1><p class="sub">'+G.help+'</p>'+
   '<div class="score"><div class="pill p1" id="s1"><span id="n1"></span><b id="c1">0</b></div><div class="pill p2" id="s2"><span id="n2"></span><b id="c2">0</b></div></div>'+
   '<div id="status"></div><div id="stage"></div>'+
-  '<div class="row" id="onl" hidden><input id="nick" maxlength="12" placeholder="Your name" aria-label="Your name" style="width:100px"><button id="join">Invite a friend</button><button id="chatBtn" hidden>💬</button><span class="lbl" id="oinfo"></span></div>'+
-  '<div class="row">'+(G.ai?'<button id="mAI">vs Computer</button>':'<button id="mAI" hidden></button>')+'<button id="m2">2 Players</button><button id="mOn">Online</button><button id="again">New game</button></div>'+
+  '<div class="row" id="onl" hidden><input id="nick" maxlength="12" placeholder="Your name" aria-label="Your name" style="width:100px"><button id="join">Invite friends</button><button id="chatBtn" hidden>💬</button><span class="lbl" id="oinfo"></span></div>'+
+  '<div class="row">'+(G.ai?'<button id="mAI">vs Computer</button>':'<button id="mAI" hidden></button>')+'<button id="m2">2–10 Players</button><button id="mOn">Online (2–10)</button><button id="again">New game</button></div>'+
   '<div id="toast" hidden></div>'+
   '<div id="chat" hidden><div class="crow" style="margin:0 0 6px;justify-content:space-between"><b>Chat</b><button id="chatClose" style="padding:2px 10px">✕</button></div><div id="msgs"></div><div class="crow"><input id="cin" maxlength="200" placeholder="Type a message"><button id="csend">Send</button></div></div>';
   try{$('nick').value=localStorage.getItem('dab-name')||''}catch(e){}
@@ -238,7 +247,7 @@ E.start=function(g){
   $('nick').addEventListener('change',()=>{
     const n=myName();
     try{localStorage.setItem('dab-name',n)}catch(e){}
-    if(E.ref&&E.me>0)E.ref.child('p'+E.me+'n').set(n||(E.me===1?'Player 1':'Friend'));
+    if(E.ref&&E.seat>0)E.ref.child((E.seat<3?'p':'x')+E.seat+'n').set(n||(E.me===1?'Player 1':'Friend'));
   });
   $('chatBtn').onclick=()=>{$('chat').hidden=!$('chat').hidden;if(!$('chat').hidden){E.unread=0;updChat();$('msgs').scrollTop=1e9}};
   $('chatClose').onclick=()=>{$('chat').hidden=true};
