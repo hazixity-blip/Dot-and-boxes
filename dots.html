@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dots and Boxes</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#faf8f4;--fg:#26231f;--muted:#7a746b;--line:#d9d3c8;--p1:#2f6fed;--p2:#f0782c;--card:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1b19;--fg:#f1ede6;--muted:#a29b8f;--line:#4a463f;--p1:#6e9bff;--p2:#ff9a58;--card:#262421}}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;align-items:center;padding:8px 12px;box-sizing:border-box;height:100dvh;overflow:hidden}
+h1{font-size:18px;margin:0 0 2px}
+.sub{color:var(--muted);font-size:12px;margin:0 0 6px;text-align:center}
+.score{display:flex;gap:10px;margin-bottom:4px}
+.pill{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:4px 14px;font-weight:600;min-width:96px;text-align:center;font-size:14px}
+.pill.on{border-color:currentColor}
+.p1{color:var(--p1)}.p2{color:var(--p2)}
+.pill b{display:block;font-size:20px}
+#status{height:20px;font-weight:600;margin:2px 0 4px;font-size:15px;text-align:center}
+svg{flex:1 1 0;min-height:0;width:100%;max-width:440px;touch-action:manipulation}
+.row{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;justify-content:center;align-items:center}
+.lbl{color:var(--muted);font-size:13px}
+button,input{font:inherit;background:var(--card);color:var(--fg);border:2px solid var(--line);border-radius:10px;padding:6px 12px}
+button{cursor:pointer}
+input{width:110px;text-transform:lowercase}
+button.sel{border-color:var(--fg)}
+.hit{stroke:transparent;cursor:pointer}
+.hit:hover{stroke:var(--line)}
+.last{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+#status{min-height:20px;height:auto}
+#toast{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 16px;border-radius:20px;font-weight:600;font-size:14px;z-index:20;max-width:90vw;text-align:center}
+#chat{position:fixed;left:0;right:0;bottom:0;height:50dvh;max-width:440px;margin:0 auto;background:var(--card);border:2px solid var(--line);border-radius:14px 14px 0 0;display:flex;flex-direction:column;padding:8px;box-sizing:border-box;z-index:10}
+#msgs{flex:1;overflow-y:auto;font-size:14px;display:flex;flex-direction:column;gap:4px}
+#chat .crow{display:flex;gap:6px;margin-top:6px}
+#chat input{flex:1;width:auto;text-transform:none}
+</style>
+</head>
+<body>
+<a href="index.html" style="font-size:13px;color:var(--muted);text-decoration:none">← All games</a>
+<h1>Dots and Boxes</h1>
+<p class="sub">Tap between two dots to draw a line. Close a box to claim it and go again.</p>
+<div class="score">
+<div class="pill p1" id="s1"><span id="n1">You</span><b id="c1">0</b></div>
+<div class="pill p2" id="s2"><span id="n2">Computer</span><b id="c2">0</b></div>
+</div>
+<div id="status"></div>
+<svg id="board" aria-label="Game board"></svg>
+<div class="row" id="onl" hidden>
+<input id="code" hidden>
+<input id="nick" maxlength="12" placeholder="Your name" aria-label="Your name" style="width:100px;text-transform:none">
+<button id="join">Invite a friend</button>
+<button id="chatBtn" hidden>💬</button>
+<span class="lbl" id="oinfo"></span>
+</div>
+<div id="toast" hidden></div>
+<div id="chat" hidden>
+<div class="crow" style="margin:0 0 6px;justify-content:space-between"><b>Chat</b><button id="chatClose" style="padding:2px 10px">✕</button></div>
+<div id="msgs"></div>
+<div class="crow"><input id="cin" maxlength="200" placeholder="Type a message"><button id="csend">Send</button></div>
+</div>
+<div class="row"><span class="lbl">Dots:</span><span id="sizes"></span></div>
+<div class="row">
+<button id="mAI" class="sel">vs Computer</button>
+<button id="m2">2 Players</button>
+<button id="mOn">Online</button>
+<button id="again">New game</button>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+/* ====== PASTE YOUR FIREBASE CONFIG HERE ====== */
+const firebaseConfig = {
+  apiKey: "AIzaSyDdRiN0tQz0jEI3Z4imipK1M7bi55gEsug",
+  authDomain: "dot-and-bo.firebaseapp.com",
+  databaseURL: "https://dot-and-bo-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "dot-and-bo",
+  storageBucket: "dot-and-bo.firebasestorage.app",
+  messagingSenderId: "1027619556108",
+  appId: "1:1027619556108:web:97735d397beb929eeb5729"
+};
+/* ============================================= */
+
+const SIZES=[4,5,6,8,10,12];
+let uid='';
+try{uid=localStorage.getItem('dab-uid')||'';if(!uid){uid=Math.random().toString(36).slice(2,10);localStorage.setItem('dab-uid',uid)}}catch(e){}
+if(!uid)uid=Math.random().toString(36).slice(2,10);
+const rnd=()=>Math.random().toString(36).slice(2,8);
+let N=5,S,P=24,W=440,h,v,own,turn,score,mode='ai',over,last,gid=rnd(),seq=0;
+let ref=null,me=0,room=null,info={},prevP2=null,presMe=0,chatRef=null,connRef=null,unread=0,toastT=null;
+const $=id=>document.getElementById(id);
+const svg=$('board');
+svg.setAttribute('viewBox','0 0 '+W+' '+W);
+$('sizes').innerHTML=SIZES.map(d=>'<button data-d="'+d+'" style="padding:4px 9px;margin:2px">'+d+'×'+d+'</button>').join('');
+try{$('nick').value=localStorage.getItem('dab-name')||''}catch(e){}
+const myName=()=>$('nick').value.trim().slice(0,12);
+function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{el.hidden=true},3500)}
+$('code').value=Array.from({length:4},()=>'abcdefghjkmnpqrstuvwxyz'[Math.floor(Math.random()*23)]).join('');
+
+function blank(n){
+  N=n;S=(W-2*P)/N;
+  h=Array.from({length:N+1},()=>Array(N).fill(0));
+  v=Array.from({length:N},()=>Array(N+1).fill(0));
+  own=Array.from({length:N},()=>Array(N).fill(0));
+  turn=1;score=[0,0,0];over=false;last=null;seq=0;
+}
+function init(){
+  gid=rnd();blank(N);syncUI();draw();
+  if(mode==='on'&&ref)pushNew();
+}
+function syncUI(){
+  $('mAI').classList.toggle('sel',mode==='ai');
+  $('m2').classList.toggle('sel',mode==='2p');
+  $('mOn').classList.toggle('sel',mode==='on');
+  $('onl').hidden=mode!=='on';
+  document.querySelectorAll('#sizes button').forEach(b=>b.classList.toggle('sel',+b.dataset.d===N+1));
+}
+const sides=(r,c)=>h[r][c]+h[r+1][c]+v[r][c]+v[r][c+1];
+function boxesOf(t,r,c){
+  const a=t==='h'?[[r-1,c],[r,c]]:[[r,c-1],[r,c]];
+  return a.filter(([i,j])=>i>=0&&j>=0&&i<N&&j<N);
+}
+function play(t,r,c){
+  if(over)return;
+  const g=t==='h'?h:v;
+  if(g[r]===undefined||g[r][c]!==0)return;
+  const p=turn;
+  g[r][c]=1;seq++;
+  last=[t,r,c,p];
+  let got=0;
+  for(const [i,j] of boxesOf(t,r,c)){
+    if(sides(i,j)===4&&!own[i][j]){own[i][j]=p;score[p]++;got++}
+  }
+  if(score[1]+score[2]===N*N)over=true;
+  else if(!got)turn=3-turn;
+  draw();
+  if(mode==='on'&&ref)pushMove();
+  if(!over&&mode==='ai'&&turn===2)setTimeout(ai,600);
+}
+function ai(){
+  if(over||turn!==2||mode!=='ai')return;
+  const all=[];
+  for(let r=0;r<=N;r++)for(let c=0;c<N;c++)if(!h[r][c])all.push(['h',r,c]);
+  for(let r=0;r<N;r++)for(let c=0;c<=N;c++)if(!v[r][c])all.push(['v',r,c]);
+  let take=null,safe=[],best=[],bestCost=99;
+  for(const m of all){
+    const s=boxesOf(m[0],m[1],m[2]).map(([i,j])=>sides(i,j));
+    if(s.includes(3)){take=m;break}
+    const cost=s.filter(x=>x===2).length;
+    if(cost===0)safe.push(m);
+    else if(cost<bestCost){bestCost=cost;best=[m]}
+    else if(cost===bestCost)best.push(m);
+  }
+  const pool=take?[take]:safe.length?safe:best;
+  const m=pool[Math.floor(Math.random()*pool.length)];
+  play(m[0],m[1],m[2]);
+}
+
+/* ---------- online (Firebase Realtime Database) ---------- */
+const enc=()=>({N:N,gid:gid,seq:seq,turn:turn,h:h.map(r=>r.join('')).join(''),v:v.map(r=>r.join('')).join(''),own:own.map(r=>r.join('')).join(''),last:last?last.join(','):''});
+function pushMove(){
+  const e=enc(),prev=seq-1,g=gid;
+  const w=over?(score[1]===score[2]?0:score[1]>score[2]?1:2):-1;
+  ref.transaction(cur=>{
+    if(!cur||cur.gid!==g||cur.seq!==prev)return;
+    cur.N=e.N;cur.seq=e.seq;cur.turn=e.turn;cur.h=e.h;cur.v=e.v;cur.own=e.own;cur.last=e.last;
+    if(w>0)cur['w'+w]=(cur['w'+w]||0)+1;
+    return cur;
+  });
+}
+function pushNew(){
+  const e=enc();
+  ref.transaction(cur=>{
+    cur=cur||{};
+    if(cur.p1&&cur.p1!==uid&&cur.p2!==uid)return;
+    cur.p1=cur.p1||uid;cur.p2=cur.p2||'';
+    cur.first=3-(cur.first||2);
+    Object.assign(cur,e);cur.turn=cur.first;
+    return cur;
+  });
+}
+function loadState(d){
+  const n=d.N;
+  if(!Number.isInteger(n)||n<3||n>11)return;
+  const ok=(s,l)=>typeof s==='string'&&s.length===l&&/^[012]+$/.test(s);
+  if(!ok(d.h,(n+1)*n)||!ok(d.v,n*(n+1))||!ok(d.own,n*n))return;
+  blank(n);
+  for(let r=0;r<=n;r++)for(let c=0;c<n;c++)h[r][c]=d.h[r*n+c]==='1'?1:0;
+  for(let r=0;r<n;r++)for(let c=0;c<=n;c++)v[r][c]=d.v[r*(n+1)+c]==='1'?1:0;
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){
+    const x=+d.own[r*n+c];own[r][c]=x===2?2:x===1?1:0;if(x)score[x]++;
+  }
+  turn=d.turn===2?2:1;
+  over=score[1]+score[2]===n*n;
+  seq=Number.isInteger(d.seq)?d.seq:0;gid=String(d.gid||'').slice(0,12);
+  const l=typeof d.last==='string'?d.last.split(','):[];
+  last=l.length===4?[l[0]==='v'?'v':'h',(+l[1])|0,(+l[2])|0,l[3]==='2'?2:1]:null;
+  syncUI();draw();
+}
+function setPresence(){
+  if(!ref||me<1)return;
+  const f=ref.child('p'+me+'on');
+  f.set(true);f.onDisconnect().set(false);
+}
+function chatStart(){
+  chatRef=firebase.database().ref('dab-rooms/'+room+'_chat');
+  chatRef.limitToLast(40).on('child_added',snap=>{
+    const m=snap.val()||{};
+    const el=document.createElement('div'),b=document.createElement('b');
+    b.textContent=String(m.n||'?').slice(0,12)+': ';
+    el.appendChild(b);el.appendChild(document.createTextNode(String(m.m||'').slice(0,200)));
+    $('msgs').appendChild(el);$('msgs').scrollTop=1e9;
+    if($('chat').hidden&&m.u!==uid){unread++;updChat()}
+  });
+}
+function updChat(){$('chatBtn').textContent='💬'+(unread?' '+unread:'')}
+function sendChat(){
+  const t=$('cin').value.trim().slice(0,200);
+  if(!t||!chatRef)return;
+  chatRef.push({u:uid,n:myName()||(me===1?'Player 1':'Friend'),m:t,t:firebase.database.ServerValue.TIMESTAMP});
+  $('cin').value='';
+}
+function joinRoom(){
+  if(!window.firebase||firebaseConfig.apiKey==='PASTE_HERE'){
+    $('oinfo').textContent='Paste your Firebase config at the top of the file first.';return;
+  }
+  leaveRoom();
+  room=($('code').value||'').trim().toLowerCase().replace(/[^a-z0-9]/g,'')||'room';
+  try{
+    if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
+    ref=firebase.database().ref('dab-rooms/'+room);
+  }catch(e){$('oinfo').textContent='Could not connect.';return}
+  $('oinfo').textContent='Connected.';
+  $('chatBtn').hidden=false;
+  gid=rnd();blank(N);prevP2=null;presMe=0;info={};
+  const nmx=myName();
+  ref.transaction(cur=>{
+    if(!cur){const e=enc();e.p1=uid;e.p1n=nmx||'Player 1';e.p2='';e.p2n='';return e}
+    if(cur.p1===uid){if(nmx)cur.p1n=nmx;return cur}
+    if(cur.p2===uid){if(nmx)cur.p2n=nmx;return cur}
+    if(!cur.p2){cur.p2=uid;cur.p2n=nmx||'Friend';return cur}
+    return cur;
+  });
+  ref.on('value',snap=>{
+    const d=snap.val();
+    if(!d)return;
+    info=d;
+    me=d.p1===uid?1:d.p2===uid?2:0;
+    window.waiting=!d.p2;
+    if(me>0&&presMe!==me){presMe=me;setPresence()}
+    if(prevP2===null){if(me===2)toast('Connected to '+(d.p1n||'your friend')+'’s game')}
+    else if(!prevP2&&d.p2&&me===1)toast((d.p2n||'Your friend')+' joined! Game on 🎉');
+    prevP2=!!d.p2;
+    const nmz=t=>d['p'+t+'n']||(t===1?'Player 1':'Friend');
+    $('oinfo').textContent=(d.w1||d.w2)?'Wins: '+nmz(1)+' '+(d.w1||0)+' – '+(d.w2||0)+' '+nmz(2):'Connected.';
+    const e=enc();
+    if(d.gid!==e.gid||d.h!==e.h||d.v!==e.v||d.own!==e.own||d.turn!==e.turn)loadState(d);
+    else draw();
+  });
+  connRef=firebase.database().ref('.info/connected');
+  connRef.on('value',x=>{if(x.val())setPresence()});
+  chatStart();
+  draw();
+}
+function leaveRoom(){
+  if(ref){try{ref.off()}catch(e){}}
+  if(connRef){try{connRef.off()}catch(e){}}
+  if(chatRef){try{chatRef.off()}catch(e){}}
+  ref=null;connRef=null;chatRef=null;me=0;room=null;info={};prevP2=null;presMe=0;unread=0;
+  window.waiting=false;
+  $('chatBtn').hidden=true;$('chat').hidden=true;$('msgs').innerHTML='';updChat();
+}
+
+/* ---------- drawing ---------- */
+function draw(){
+  const lw=N>8?3:5,dr=N>8?3.5:6,inset=Math.min(10,S*0.2),hw=Math.max(16,Math.min(22,S*0.6));
+  let s='';
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    const o=own[r][c];
+    if(o){
+      const x=P+c*S,y=P+r*S;
+      s+='<rect x="'+(x+2)+'" y="'+(y+2)+'" width="'+(S-4)+'" height="'+(S-4)+'" rx="6" fill="var(--p'+o+')" opacity=".28"/>';
+      s+='<text x="'+(x+S/2)+'" y="'+(y+S/2+S*0.12)+'" text-anchor="middle" font-size="'+(S*0.35)+'" font-weight="700" fill="var(--p'+o+')">'+o+'</text>';
+    }
+  }
+  const isLast=(t,r,c)=>last&&last[0]===t&&last[1]===r&&last[2]===c;
+  const ln=(t,r,c,x1,y1,x2,y2,ix,iy)=>{
+    const g=t==='h'?h:v;
+    if(g[r][c]){
+      const L=isLast(t,r,c);
+      return '<line '+(L?'class="last" ':'')+'x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+(L?'var(--p'+last[3]+')':'var(--fg)')+'" stroke-width="'+(L?lw+3:lw)+'" stroke-linecap="round"/>';
+    }
+    return '<line class="hit" data-t="'+t+'" data-r="'+r+'" data-c="'+c+'" x1="'+(x1+ix)+'" y1="'+(y1+iy)+'" x2="'+(x2-ix)+'" y2="'+(y2-iy)+'" stroke-width="'+hw+'" stroke-linecap="round"/>';
+  };
+  for(let r=0;r<=N;r++)for(let c=0;c<N;c++){const x=P+c*S,y=P+r*S;s+=ln('h',r,c,x,y,x+S,y,inset,0)}
+  for(let r=0;r<N;r++)for(let c=0;c<=N;c++){const x=P+c*S,y=P+r*S;s+=ln('v',r,c,x,y,x,y+S,0,inset)}
+  for(let r=0;r<=N;r++)for(let c=0;c<=N;c++)
+    s+='<circle cx="'+(P+c*S)+'" cy="'+(P+r*S)+'" r="'+dr+'" fill="var(--fg)"/>';
+  svg.innerHTML=s;
+  $('c1').textContent=score[1];$('c2').textContent=score[2];
+  $('s1').classList.toggle('on',!over&&turn===1);
+  $('s2').classList.toggle('on',!over&&turn===2);
+  const on=mode==='on',ai=mode==='ai';
+  const nm=t=>ai?(t===1?'You':'Computer'):on?(me===t?'You':(info['p'+t+'n']||(t===2&&!info.p2?'Waiting…':'Player '+t))+(info['p'+t+'on']===false&&info['p'+t]?' (away)':'')):'Player '+t;
+  $('n1').textContent=nm(1);$('n2').textContent=nm(2);
+  let st,col='var(--p'+turn+')';
+  if(over){
+    col='var(--fg)';
+    const w=score[1]===score[2]?0:score[1]>score[2]?1:2;
+    st=!w?'It’s a tie!':ai?(w===1?'You win! 🎉':'Computer wins this one.'):on&&me?(w===me?'You win! 🎉':nm(w)+' wins this one.'):'Player '+w+' wins! 🎉';
+  }else if(on){
+    if(!ref){st='Tap “Invite a friend” to start';col='var(--muted)'}
+    else if(window.waiting){st='Waiting for a friend to join…';col='var(--muted)'}
+    else if(!me){st='Watching the game';col='var(--muted)'}
+    else st=turn===me?'Your turn':nm(turn)+'’s turn';
+  }else if(ai&&turn===2)st='Computer is thinking…';
+  else st=ai?'Your turn':'Player '+turn+'’s turn';
+  if(over&&on&&me)st+=' Tap New game for a rematch.';
+  $('status').textContent=st;
+  $('status').style.color=col;
+}
+svg.addEventListener('click',e=>{
+  const d=e.target.dataset;
+  if(!d||!d.t)return;
+  if(mode==='ai'&&turn===2)return;
+  if(mode==='on'&&(!ref||me!==turn||window.waiting))return;
+  play(d.t,+d.r,+d.c);
+});
+$('sizes').addEventListener('click',e=>{
+  const d=e.target.dataset.d;
+  if(!d)return;
+  if(mode==='on'&&ref&&!me)return;
+  N=+d-1;init();
+});
+function setMode(m){leaveRoom();mode=m;gid=rnd();blank(N);syncUI();draw()}
+$('mAI').onclick=()=>setMode('ai');
+$('m2').onclick=()=>setMode('2p');
+$('mOn').onclick=()=>setMode('on');
+function invite(){
+  const url=location.origin+location.pathname+'?room='+room;
+  if(navigator.share){navigator.share({title:'Dots and Boxes',text:'Play Dots and Boxes with me!',url:url}).catch(()=>{});$('oinfo').textContent='Send the link to your friend.'}
+  else if(navigator.clipboard){navigator.clipboard.writeText(url).then(()=>{$('oinfo').textContent='Link copied! Send it to your friend.'},()=>{$('oinfo').textContent=url})}
+  else $('oinfo').textContent=url;
+}
+$('join').onclick=()=>{if(!ref)joinRoom();if(ref)invite()};
+$('again').onclick=()=>{if(mode==='on'&&ref&&!me)return;init()};
+$('nick').addEventListener('change',()=>{
+  const n=myName();
+  try{localStorage.setItem('dab-name',n)}catch(e){}
+  if(ref&&me>0)ref.child('p'+me+'n').set(n||(me===1?'Player 1':'Friend'));
+});
+$('chatBtn').onclick=()=>{$('chat').hidden=!$('chat').hidden;if(!$('chat').hidden){unread=0;updChat();$('msgs').scrollTop=1e9}};
+$('chatClose').onclick=()=>{$('chat').hidden=true};
+$('csend').onclick=sendChat;
+$('cin').addEventListener('keydown',e=>{if(e.key==='Enter')sendChat()});
+init();
+const rq=new URLSearchParams(location.search).get('room');
+if(rq){setMode('on');$('code').value=rq;joinRoom()}
+</script>
+</body>
+</html>

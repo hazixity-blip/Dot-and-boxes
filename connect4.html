@@ -1,0 +1,64 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Connect Four</title></head><body><div id="app"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="common.js"></script>
+<script>
+const DIRS=[[0,1],[1,0],[1,1],[1,-1]];
+function find4(b,r,c,p){
+  const ch=String(p);
+  for(const [dr,dc] of DIRS){
+    const cells=[[r,c]];
+    for(const k of [1,-1]){
+      let rr=r+dr*k,cc=c+dc*k;
+      while(rr>=0&&rr<6&&cc>=0&&cc<7&&b[rr*7+cc]===ch){cells.push([rr,cc]);rr+=dr*k;cc+=dc*k}
+    }
+    if(cells.length>=4)return cells;
+  }
+  return null;
+}
+const G={
+  key:'c4',title:'Connect Four',help:'Drop discs into a column. Get four in a row to win.',
+  newState:first=>({b:'0'.repeat(42),turn:first,over:false,winner:0,line:null,last:null}),
+  valid:s=>typeof s.b==='string'&&s.b.length===42,
+  apply(s,c,p){
+    if(s.over||!Number.isInteger(c)||c<0||c>6)return null;
+    let r=5;
+    while(r>=0&&s.b[r*7+c]!=='0')r--;
+    if(r<0)return null;
+    const b=s.b.slice(0,r*7+c)+p+s.b.slice(r*7+c+1);
+    const line=find4(b,r,c,p);
+    return {b,turn:3-p,over:!!line||!b.includes('0'),winner:line?p:0,line:line,last:[r,c]};
+  },
+  ai(s,p){
+    const opp=3-p,cols=[];
+    for(let c=0;c<7;c++)if(s.b[c]==='0')cols.push(c);
+    for(const c of cols){const n=G.apply(s,c,p);if(n&&n.winner===p)return c}
+    for(const c of cols){const n=G.apply(s,c,opp);if(n&&n.winner===opp)return c}
+    const safe=cols.filter(c=>{
+      const n=G.apply(s,c,p);
+      if(!n)return false;
+      return !cols.some(c2=>{const m=G.apply(n,c2,opp);return m&&m.winner===opp});
+    });
+    const pool=safe.length?safe:cols;
+    let best=pool[0],bv=-99;
+    for(const c of pool){const v=-Math.abs(c-3)+Math.random()*2;if(v>bv){bv=v;best=c}}
+    return best;
+  },
+  render(s,can,stage){
+    let h='<svg viewBox="0 0 420 372" style="width:100%;height:100%;max-width:440px"><rect x="0" y="0" width="420" height="372" rx="16" fill="var(--card)" stroke="var(--line)" stroke-width="2"/>';
+    const win=new Set((s.line||[]).map(x=>x[0]*7+x[1]));
+    for(let r=0;r<6;r++)for(let c=0;c<7;c++){
+      const v=s.b[r*7+c],cx=30+c*60,cy=30+r*60+(372-360)/2-6+6;
+      const isLast=s.last&&s.last[0]===r&&s.last[1]===c;
+      h+='<circle cx="'+cx+'" cy="'+(30+r*60+6)+'" r="24" fill="'+(v==='0'?'var(--bg)':'var(--p'+v+')')+'" stroke="'+(win.has(r*7+c)?'var(--fg)':'var(--line)')+'" stroke-width="'+(win.has(r*7+c)?4:2)+'"'+(isLast||win.has(r*7+c)?' class="pulse"':'')+'/>';
+    }
+    for(let c=0;c<7;c++)h+='<rect data-c="'+c+'" x="'+(c*60)+'" y="0" width="60" height="372" fill="transparent" style="cursor:'+(can?'pointer':'default')+'"/>';
+    stage.innerHTML=h+'</svg>';
+  }
+};
+document.getElementById('app').addEventListener('click',e=>{
+  const r=e.target.closest('rect[data-c]');
+  if(r)Online.play(+r.dataset.c);
+});
+Online.start(G);
+</script></body></html>
