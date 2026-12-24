@@ -368,7 +368,7 @@ function startOnline(){
     if(!cur)return cur;
     let old=null;try{old=JSON.parse(cur.st)}catch(e){}
     if(old&&!old.over)return;
-    const n=[1,2,3,4].filter(i=>cur['p'+i]).length;
+    let n=0;for(let i=1;i<=10;i++)if(cur["p"+i])n++;
     if(n<2)return;
     cur.first=old?((cur.first||0)+1)%n:0;
     cur.st=JSON.stringify(newState(n,cur.first));cur.seq=(cur.seq||0)+1;
@@ -500,5 +500,6 @@ const rq=new URLSearchParams(location.search).get('room');
 if(rq){setMode('on');join(rq)}else setMode('ai');
 </script>
 <script src="theme.js"></script>
+<script src="unoapp.js"></script>
 </body>
 </html>

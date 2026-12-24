@@ -9,13 +9,23 @@ const last={},rolls={};
 const fx=n=>window.sfx&&window.sfx(n);
 function dice(key,k,v){ // tumbling die, returns how long tokens should wait
   if(!k||rolls[key]===k){rolls[key]=k;return 0}rolls[key]=k;
-  const d=document.createElement('div'),F='⚀⚁⚂⚃⚄⚅';
-  d.style.cssText='position:fixed;left:50%;top:45%;width:110px;height:110px;margin:-55px;border-radius:24px;background:#fff;color:#2a1d57;font-size:96px;line-height:104px;text-align:center;box-shadow:0 8px 0 #bbb,0 20px 30px #000a;z-index:40;pointer-events:none';
-  document.body.appendChild(d);fx('roll');
-  const t=setInterval(()=>d.textContent=F[rand(6)],80);
-  d.animate([{transform:'translateY(-160px) rotate(0)'},{transform:'translateY(20px) rotate(540deg)',offset:.7},{transform:'rotate(720deg)'}],800);
-  setTimeout(()=>{clearInterval(t);d.textContent=F[v-1]},750);setTimeout(()=>d.remove(),1250);return 1100;
+  const wrap=document.createElement('div'),cube=document.createElement('div');
+  wrap.style.cssText='position:fixed;left:50%;top:45%;width:96px;height:96px;margin:-48px;perspective:600px;z-index:40;pointer-events:none';
+  cube.style.cssText='width:100%;height:100%;position:relative;transform-style:preserve-3d';
+  const pips=['4','0 8','0 4 8','0 2 6 8','0 2 4 6 8','0 2 3 5 6 8'];
+  const side=['','rotateY(180deg)','rotateY(90deg)','rotateY(-90deg)','rotateX(90deg)','rotateX(-90deg)'],order=[1,6,3,4,2,5];
+  order.forEach((n,i)=>{const f=document.createElement('div');
+    f.style.cssText=`position:absolute;inset:0;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:11px;box-sizing:border-box;border-radius:16px;background:linear-gradient(135deg,#fff,#d8d3ea);backface-visibility:hidden;transform:${side[i]} translateZ(48px)`;
+    for(let c=0;c<9;c++){const p=document.createElement('i');if(pips[n-1].split(' ').includes(''+c))p.style.cssText='width:16px;height:16px;margin:auto;border-radius:50%;background:'+(n===1?'#d6263a':'#241a4d');f.appendChild(p)}
+    cube.appendChild(f)});
+  const show={1:[0,0],6:[0,180],3:[0,-90],4:[0,90],2:[-90,0],5:[90,0]}[v],end=`rotateX(${show[0]}deg) rotateY(${show[1]}deg)`;
+  cube.style.transform=end;wrap.appendChild(cube);document.body.appendChild(wrap);fx('roll');
+  cube.animate([{transform:`rotateX(${show[0]-720}deg) rotateY(${show[1]-540}deg)`},{transform:end}],{duration:900,easing:'cubic-bezier(.2,.7,.3,1)'});
+  wrap.animate([{transform:'translateY(-180px) scale(.6)'},{transform:'translateY(30px)',offset:.6},{transform:'translateY(-20px)',offset:.8},{transform:'none'}],900);
+  setTimeout(()=>wrap.remove(),1500);return 1300;
 }
+const FACE=['🦊','🐼'],rollBtn=(st,on)=>{if(st.insertAdjacentHTML)st.insertAdjacentHTML('beforeend','<button class="roll" '+(on?'':'disabled')+'>🎲 Roll</button>')};
+const pawn=(x,y,p,face,k=1)=>`<g transform="translate(${x},${y}) scale(${k})" pointer-events="none"><ellipse cy="10" rx="11" ry="4" fill="#0007"/><path d="M-11 10Q-9 -4 0 -4Q9 -4 11 10Z" fill="var(--p${p})" stroke="#fff" stroke-width="2"/><circle cy="-9" r="10" fill="var(--p${p})" stroke="#fff" stroke-width="2"/><text y="-4.5" font-size="13" text-anchor="middle">${face}</text></g>`;
 function walk(e,pts,delay){ // hop through every square, ending where the token is drawn
   if(!e||pts.length<2)return;
   const [X,Y]=pts[pts.length-1],f=[],T=(p,up=0)=>({transform:`translate(${p[0]-X}px,${p[1]-Y-up}px)`});
@@ -87,14 +97,14 @@ function race(key,title,help,N,cols,jump,o={}){
           else{const col=['#2f9e44','#7b3fc4','#d9480f','#0b7285'][a%4],d=`M${x},${y} C${x+dx*.3+px*40},${y+dy*.3+py*40} ${x+dx*.7-px*40},${y+dy*.7-py*40} ${u},${v}`;
             h+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="12" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#ffe066" stroke-width="4" stroke-dasharray="3 10"/>`+C(x,y,11,col)+C(x-4,y-3,3,'#fff')+C(x+4,y-3,3,'#fff')+C(x-4,y-3,1.5,'#000')+C(x+4,y-3,1.5,'#000')}}
       }
-      s.p.forEach((p,i)=>{const [x,y]=at(p);h+=`<g data-k="${key}${i}">`+C(x+(i?8:-8),y+5,11,`var(--p${i+1})`,'stroke="#fff" stroke-width="3"')+(th?T(x+(i?8:-8),y+10,th[2],13):'')+'</g>'});
+      s.p.forEach((p,i)=>{const [x,y]=at(p);h+=`<g data-k="${key}${i}">`+pawn(x+(i?9:-9),y+2,i+1,key==='dr'?['🚗','🚙'][i]:FACE[i],1.15)+'</g>'});
       h+=R(-10,401,420,'#160f2e').replace('height="420"','height="19"')+T(200,415,s.msg+(o.money?`  |  ₹${s.m[0]} vs ₹${s.m[1]}`:''),13,'#fff');
       stage.innerHTML=svg(420,`<g transform="translate(10,0)">${h}</g>`);
       const wait=dice(key,s.k,s.die);
       s.p.forEach((p,i)=>{const o=last[key+i];last[key+i]=p;if(o===undefined||p<=0||o===p||(!p&&o))return;
         const q=[o];if(wait){for(let j=o+1;j<=Math.min(o+s.die,N);j++)q.push(j)}if(q[q.length-1]!==p)q.push(p);
         walk(stage.querySelector(`[data-k="${key}${i}"]`),q.map(n=>{const [x,y]=at(n);return [x+(i?7:-7),y+5]}),wait)});
-      stage.onclick=()=>Online.play(1);
+      rollBtn(stage,can);stage.onclick=()=>Online.play(1);
     }};
 }
 
@@ -133,14 +143,15 @@ const ludo={key:'lu',title:'Ludo',help:'Tap to roll, then tap a token. A 6 bring
       else if(k>50){r=7;c=p?14-(k-50):k-50;if(k===56){r=6.4+i*.4;c=p?7.8:6.2}}
       else [r,c]=path[abs(p,k)];
       const on=can&&s.die&&s.turn===p+1&&movable(s,p+1,s.die).includes(i);
-      h+=C(c*15+7.5+(k>=0?i-1.5:0),r*15+7.5,6,`var(--p${p+1})`,`data-k="l${p}${i}" data-m="${i}" data-p="${p+1}" stroke="${on?'var(--fg)':'var(--card)'}" stroke-width="2" ${on?'class="pulse"':''}`);
+      const X=c*15+7.5+(k>=0?i-1.5:0),Y=r*15+7.5;
+      h+=`<g data-k="l${p}${i}">`+(on?C(X,Y,10,'#fff6','class="pulse"'):'')+pawn(X,Y,p+1,FACE[p],.62)+C(X,Y-2,9,'transparent',`data-m="${i}" data-p="${p+1}"`)+'</g>';
     }));
-    h+=T(112,117,s.die||s.last||'🎲',22);
+    h+=T(112,117,s.die||s.last||'',22);
     stage.innerHTML=svg(225,h);dice('lu',s.k,s.last);
     s.t.forEach((t,p)=>t.forEach((k,i)=>{const id='l'+p+i,o=last[id];last[id]=k;if(o===undefined||o===k)return;
       const q=[];if(o>=0&&k>o)for(let j=o;j<=k;j++)q.push(j);else q.push(o,k);
       walk(stage.querySelector(`[data-k="${id}"]`),q.map(j=>{const [r,c]=j<0?[(p?11:2)+(i>>1)*1.5,(p?11:2)+i%2*1.5]:j>50?[7,p?14-(j-50):j-50]:path[abs(p,j)];return [c*15+7.5+(j>=0?i-1.5:0),r*15+7.5]}),k<0?900:0)}));
-    stage.onclick=e=>{const d=e.target.dataset;if(!s.die)Online.play(0);else if(+d.p===s.turn)Online.play(+d.m)};
+    rollBtn(stage,can&&!s.die);stage.onclick=e=>{const d=e.target.dataset;if(!s.die)Online.play(0);else if(+d.p===s.turn)Online.play(+d.m)};
   }};
 
 /* Shared tap-piece-then-destination input */

@@ -42,7 +42,7 @@ function draw(){
     else h+='<p>The Minister is guessing…</p>';
     h+='<p>How to play: 4 players get secret roles. The King and Minister are shown. The Minister guesses the thief. Right: King 1000, Minister 800, Soldier 500, Thief 0. Wrong: the Thief takes the Minister’s 800.</p>';
   }
-  if(host)h+='<p><button data-a="tb" '+(P.length<2?'disabled':'')+'>New Tambola (2–10)</button><button data-a="rm" '+(P.length<4?'disabled':'')+'>Raja Mantri round (4)</button></p>';
+  if(host)h+='<p><button data-a="tb" '+(P.length<2?'disabled':'')+'>New Bingo (2–10)</button><button data-a="rm" '+(P.length<4?'disabled':'')+'>King &amp; Minister round (4)</button></p>';
   else if(!g)h+='<p>Waiting for the first player to start a game.</p>';
   $('app').innerHTML=h;
 }

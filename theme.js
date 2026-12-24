@@ -71,3 +71,40 @@ window.hub=function(code){
       document.body.appendChild(c);c.animate([{transform:'none'},{transform:`translate(${Math.random()*160-80}px,105vh) rotate(${Math.random()*900}deg)`}],{duration:1500+Math.random()*1500,fill:'forwards'}).onfinish=()=>c.remove()}}
     won=w}).observe(st,{childList:true,characterData:true,subtree:true});
 })();
+(function(){
+const H={
+dots:'Take turns drawing one line. Close a box to score it and play again. Most boxes wins.',
+tictactoe:'Take turns. First to get three in a row wins.',
+connect4:'Drop discs into a column. First to line up four wins.',
+uno:'Play a card matching the colour, number or symbol of the top card, or a wild card. Can’t play? Draw. First to empty their hand wins.',
+snakes:'Tap Roll. Ladders take you up and snakes take you down. A 6 rolls again. Reach 100 exactly.',
+ludo:'Roll a 6 to bring a pawn out, then tap a pawn to move it. Land on a rival to send them home (stars are safe). Get all four pawns home.',
+checkers:'Move diagonally. Jump rivals to capture; jumps are compulsory. Reach the far side to become a king.',
+morris:'Place 9 pieces, then slide them. Three in a row removes a rival piece. Win by leaving them 2 pieces or no moves.',
+solitaire:'Tap a peg, then an empty hole two steps away. The jumped peg is removed. Try to leave only one.',
+cricket:'Both pick 1 to 6. Different numbers: the batter scores their number. Same number: out. The second batter chases.',
+travel:'Roll and follow the route. Picture spaces move you forward, back or make you miss a turn. First to the end wins.',
+drive:'Roll and drive the road. Picture spaces speed you up or slow you down. First to the finish wins.',
+money:'Roll and collect or pay money on picture spaces. Finishing gives ₹200. The richest player wins.',
+party:'Create a room and invite friends. The first player starts Bingo (2–10) or King, Minister, Thief, Soldier (4).'};
+const page=location.pathname.split('/').pop().replace('.html','');
+const css=document.createElement('style');
+css.textContent=`
+body{height:auto!important;min-height:100dvh;overflow:auto!important;padding-bottom:24px!important}
+#stage{flex:none!important;min-height:min(105vw,500px)!important;flex-direction:column!important;width:100%!important;max-width:460px!important}
+#stage>svg{height:auto!important;aspect-ratio:1;width:100%!important}
+body #stage{${page==='uno'?'background:radial-gradient(ellipse at 50% 40%,#5a3fa8,#241752 75%)!important;border:4px solid #d39a5b!important;border-radius:28px!important;min-height:440px!important;box-shadow:0 12px 24px #0009!important':''}}
+.roll{font-size:22px;padding:10px 44px;margin-top:12px;background:linear-gradient(#ffe27a,#f0a81c)!important;color:#3b2200!important}
+.roll:disabled{opacity:.4}
+button{min-height:42px}
+.pill::before{content:'🦊';font-size:24px;margin-right:6px}.pill+.pill::before{content:'🐼'}
+.info{position:fixed;top:8px;right:10px;width:42px;border-radius:50%;z-index:25;font-size:20px}
+.sheet{position:fixed;inset:auto 0 0;background:#33265f;border-radius:24px 24px 0 0;padding:20px;z-index:60;box-shadow:0 -10px 30px #000a;font-size:17px;line-height:1.5;text-align:center}`;
+document.head.appendChild(css);
+// mode buttons sit under the title so they are never off screen
+const mode=document.getElementById('mAI'),st=document.getElementById('stage');
+if(mode&&st){st.before(mode.parentNode);const o=document.getElementById('onl');if(o)st.before(o)}
+if(!H[page])return;
+const i=document.createElement('button');i.textContent='ℹ️';i.className='info';i.setAttribute('aria-label','How to play');document.body.appendChild(i);
+i.onclick=()=>{if(document.querySelector('.sheet'))return;const s=document.createElement('div');s.className='sheet';s.innerHTML='<b>How to play</b><p>'+H[page]+'</p><button>Got it</button>';s.querySelector('button').onclick=()=>s.remove();document.body.appendChild(s)};
+})();
