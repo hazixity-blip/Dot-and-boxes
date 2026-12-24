@@ -34,7 +34,7 @@ let uid='';
 try{uid=localStorage.getItem('dab-uid')||'';if(!uid){uid=rnd()+rnd();localStorage.setItem('dab-uid',uid)}}catch(e){}
 if(!uid)uid=rnd()+rnd();
 let G=null;
-const COL=['#4fc3ff','#ffa33a','#7bd389','#ff7b9c','#c59bff','#ffe066','#4ee0d0','#ff6b5e','#b8d94a','#f2f2f2'],FACES=['🦊','🐼','🐶','🐱','🐸','🐵','🐯','🐰','🐨','🦁'];
+const COL=['#5f9fcb','#dc8f55','#6aab7c','#d27890','#9b82bd','#d1b055','#4fa8a0','#c9655d','#95ab55','#d9d4ca'],FACES=['🦊','🐼','🐶','🐱','🐸','🐵','🐯','🐰','🐨','🦁'];
 const seats=d=>Math.max(2,[1,2,3,4,5,6,7,8,9,10].filter(k=>uidAt(d,k)).length);
 const size=()=>E.mode==='on'?Math.max(seats(E.info),(E.state&&E.state.n)||2):(E.state&&E.state.n)||2;
 let count=2;

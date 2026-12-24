@@ -24,7 +24,7 @@ function dice(key,k,v){ // tumbling die, returns how long tokens should wait
   wrap.animate([{transform:'translateY(-180px) scale(.6)'},{transform:'translateY(30px)',offset:.6},{transform:'translateY(-20px)',offset:.8},{transform:'none'}],900);
   setTimeout(()=>wrap.remove(),1500);return 1300;
 }
-const FACE=['🦊','🐼','🐶','🐱','🐸','🐵','🐯','🐰','🐨','🦁'],COL=['#4fc3ff','#ffa33a','#7bd389','#ff7b9c','#c59bff','#ffe066','#4ee0d0','#ff6b5e','#b8d94a','#f2f2f2'],rollBtn=(st,on)=>{if(st.insertAdjacentHTML)st.insertAdjacentHTML('beforeend','<button class="roll" '+(on?'':'disabled')+'>🎲 Roll</button>')};
+const FACE=['🦊','🐼','🐶','🐱','🐸','🐵','🐯','🐰','🐨','🦁'],COL=['#5f9fcb','#dc8f55','#6aab7c','#d27890','#9b82bd','#d1b055','#4fa8a0','#c9655d','#95ab55','#d9d4ca'],rollBtn=(st,on)=>{if(st.insertAdjacentHTML)st.insertAdjacentHTML('beforeend','<button class="roll" '+(on?'':'disabled')+'>🎲 Roll</button>')};
 const pawn=(x,y,p,face,k=1)=>`<g transform="translate(${x},${y}) scale(${k})" pointer-events="none"><ellipse cy="13" rx="11" ry="3" fill="#0006"/><circle cy="-2" r="15" fill="#fff" stroke="${COL[p-1]}" stroke-width="4"/><text y="5" font-size="20" text-anchor="middle">${face}</text></g>`;
 // a fresh snakes & ladders layout from the game's seed, so every phone draws the same board
 function board(seed){
