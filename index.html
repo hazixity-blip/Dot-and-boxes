@@ -40,8 +40,8 @@ button.sel{border-color:var(--fg)}
 <div id="status"></div>
 <svg id="board" aria-label="Game board"></svg>
 <div class="row" id="onl" hidden>
-<input id="code" maxlength="8" aria-label="Room code">
-<button id="join">Join</button>
+<input id="code" hidden>
+<button id="join">Invite a friend</button>
 <span class="lbl" id="oinfo"></span>
 </div>
 <div class="row"><span class="lbl">Dots:</span><span id="sizes"></span></div>
@@ -187,7 +187,7 @@ function joinRoom(){
     if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
     ref=firebase.database().ref('dab-rooms/'+room);
   }catch(e){$('oinfo').textContent='Could not connect.';return}
-  $('oinfo').textContent='Room “'+room+'”. Friend: open this page, join the same code.';
+  $('oinfo').textContent='Connected.';
   gid=rnd();blank(N);
   ref.transaction(cur=>{
     if(!cur){const e=enc();e.p1=uid;e.p2='';return e}
@@ -249,7 +249,7 @@ function draw(){
     const w=score[1]===score[2]?0:score[1]>score[2]?1:2;
     st=!w?'It’s a tie!':ai?(w===1?'You win! 🎉':'Computer wins this one.'):on&&me?(w===me?'You win! 🎉':'Your friend wins this one.'):'Player '+w+' wins! 🎉';
   }else if(on){
-    if(!ref){st='Pick a code and tap Join';col='var(--muted)'}
+    if(!ref){st='Tap “Invite a friend” to start';col='var(--muted)'}
     else if(window.waiting){st='Waiting for a friend to join…';col='var(--muted)'}
     else if(!me){st='Watching the game';col='var(--muted)'}
     else st=turn===me?'Your turn':'Friend’s turn';
@@ -275,9 +275,17 @@ function setMode(m){leaveRoom();mode=m;gid=rnd();blank(N);syncUI();draw()}
 $('mAI').onclick=()=>setMode('ai');
 $('m2').onclick=()=>setMode('2p');
 $('mOn').onclick=()=>setMode('on');
-$('join').onclick=joinRoom;
+function invite(){
+  const url=location.origin+location.pathname+'?room='+room;
+  if(navigator.share){navigator.share({title:'Dots and Boxes',text:'Play Dots and Boxes with me!',url:url}).catch(()=>{});$('oinfo').textContent='Send the link to your friend.'}
+  else if(navigator.clipboard){navigator.clipboard.writeText(url).then(()=>{$('oinfo').textContent='Link copied! Send it to your friend.'},()=>{$('oinfo').textContent=url})}
+  else $('oinfo').textContent=url;
+}
+$('join').onclick=()=>{if(!ref)joinRoom();if(ref)invite()};
 $('again').onclick=()=>{if(mode==='on'&&ref&&me!==1)return;init()};
 init();
+const rq=new URLSearchParams(location.search).get('room');
+if(rq){setMode('on');$('code').value=rq;joinRoom()}
 </script>
 </body>
 </html>
