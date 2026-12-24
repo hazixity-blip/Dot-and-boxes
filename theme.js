@@ -86,7 +86,7 @@ cricket:'Both pick 1 to 6. Different numbers: the batter scores their number. Sa
 travel:'Roll and follow the route. Picture spaces move you forward, back or make you miss a turn. First to the end wins.',
 drive:'Roll and drive the road. Picture spaces speed you up or slow you down. First to the finish wins.',
 money:'Roll and collect or pay money on picture spaces. Finishing gives ₹200. The richest player wins.',
-party:'Create a room and invite friends. The first player starts Bingo (2–10) or King, Minister, Thief, Soldier (4).'};
+party:'Create a room and invite friends. The first player starts Bingo (2–10) or King & Queen (3–10).'};
 const page=location.pathname.split('/').pop().replace('.html','');
 const css=document.createElement('style');
 css.textContent=`
