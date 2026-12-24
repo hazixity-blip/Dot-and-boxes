@@ -2,31 +2,35 @@
 const s=document.createElement('style');
 s.textContent=`
 @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap');
-:root:root{--bg:#1d1540;--fg:#fff;--muted:#c9bfe8;--line:#6a58b0;--card:#33265f;--p1:#4fc3ff;--p2:#ffa33a;color-scheme:dark}
-html{background:#160f2e}
-body{font-family:Fredoka,system-ui,sans-serif;background:radial-gradient(circle at 20% 0,#6a3fc0 0,transparent 45%),radial-gradient(circle at 90% 100%,#b8336a 0,transparent 45%),#160f2e;color:#fff}
-h1{font-size:28px;line-height:1.15;color:#ffd54a;text-shadow:0 3px 0 #a3541b,0 8px 14px #0008}
-button{border:0;border-radius:14px;font-weight:700;color:#fff;background:linear-gradient(#6b52b5,#48348a);box-shadow:0 4px 0 #261a52,0 7px 10px #0006,inset 0 1px 0 #fff5}
-button:active{transform:translateY(3px);box-shadow:0 1px 0 #261a52}
-button.sel,#again{background:linear-gradient(#ffe27a,#f0a81c);color:#3b2200;box-shadow:0 4px 0 #9a5f08,0 7px 10px #0006}
-input{border-radius:12px;box-shadow:inset 0 2px 5px #0008}
-.pill{border:2px solid #fff2;border-radius:18px;background:linear-gradient(#4c3a8a,#2a1d57);box-shadow:0 5px 10px #0008,inset 0 1px 0 #fff4}
-.pill.on{border-color:currentColor;box-shadow:0 0 16px currentColor;transform:scale(1.06)}
-#status{background:#0006;border-radius:20px;padding:3px 16px}
-#stage svg,body>svg{filter:drop-shadow(0 14px 14px #000a)}
-#stage>svg{box-sizing:border-box;border:7px solid #8a5230;border-radius:24px;background:#33265f;box-shadow:0 0 0 3px #d39a5b}
-#stage circle[fill^="var(--p"]{filter:drop-shadow(0 4px 2px #0009);stroke:#fff}
-.grid{gap:16px}
-.grid a.card{border:0;border-radius:22px;color:#fff;background:var(--t);box-shadow:0 6px 0 #0006,0 12px 18px #0007,inset 0 2px 0 #fff6;text-shadow:0 2px 0 #0005;transition:transform .15s}
-.grid a.card:active{transform:translateY(4px)}
-.card span{font-size:52px;filter:drop-shadow(0 6px 4px #0007)}
-.card small{color:#fffd}
-.card:nth-child(6n+1){--t:linear-gradient(150deg,#ff6b6b,#b5243f)}
-.card:nth-child(6n+2){--t:linear-gradient(150deg,#4d8dff,#2442a8)}
-.card:nth-child(6n+3){--t:linear-gradient(150deg,#3cc47c,#11704f)}
-.card:nth-child(6n+4){--t:linear-gradient(150deg,#ffb238,#c96a08)}
-.card:nth-child(6n+5){--t:linear-gradient(150deg,#b46cff,#6228b0)}
-.card:nth-child(6n){--t:linear-gradient(150deg,#22c1d6,#0b6f8f)}`;
+:root:root{--bg:#f5f0e8;--fg:#2e2a26;--muted:#7d7468;--line:#ddd2c2;--card:#fffdf9;--p1:#3d8b83;--p2:#c46f4e;--R:#c0584c;--Y:#d9b04a;--G:#5a9a6b;--B:#5278ae;--t1:#dfe9e0;--t2:#efe3cf;--t3:#f0dcd5;--t4:#dbe5ea;--t5:#e4dfee;--t6:#f1ead0;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:root{--bg:#1f1d1a;--fg:#eee8de;--muted:#a39a8d;--line:#463f37;--card:#2a2723;--p1:#6fb8ae;--p2:#e0926f;--t1:#2d3a32;--t2:#3a3329;--t3:#3d2f2b;--t4:#2b3640;--t5:#342f40;--t6:#3b3826;color-scheme:dark}}
+html{background:var(--bg)}
+body{font-family:Fredoka,system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+h1{font-size:24px;line-height:1.15;color:var(--fg);text-shadow:none}
+a{color:var(--muted)}
+button{border:1.5px solid var(--line);border-radius:12px;font-weight:600;color:var(--fg);background:var(--card);box-shadow:none}
+button:active{transform:scale(.97);box-shadow:none}
+button.sel,[data-act=start]{background:var(--fg);color:var(--bg);border-color:var(--fg);box-shadow:none}
+#again{background:var(--p1);color:#fff;border-color:var(--p1);box-shadow:none}
+input{border-radius:12px;box-shadow:none;border:1.5px solid var(--line);background:var(--card);color:var(--fg)}
+.pill{border:1.5px solid var(--line);border-radius:16px;background:var(--card);box-shadow:none}
+.pill.on{border:2.5px solid currentColor;box-shadow:none;transform:none}
+#status{background:none;padding:3px 8px}
+#stage svg,body>svg{filter:none}
+#stage>svg,body>svg{box-sizing:border-box;border:2px solid var(--line);border-radius:18px;background:var(--card);box-shadow:none}
+body>svg{flex:none!important;height:auto!important;aspect-ratio:1;width:100%;max-width:440px}
+#stage circle[fill^="var(--p"]{filter:none;stroke:none}
+.grid{gap:12px}
+.grid a.card{border:0;border-radius:20px;color:var(--fg);background:var(--t);box-shadow:none;text-shadow:none;transition:transform .15s}
+.grid a.card:active{transform:scale(.97)}
+.card span{font-size:46px;filter:none}
+.card small{color:var(--muted)}
+.card:nth-child(6n+1){--t:var(--t1)}
+.card:nth-child(6n+2){--t:var(--t2)}
+.card:nth-child(6n+3){--t:var(--t3)}
+.card:nth-child(6n+4){--t:var(--t4)}
+.card:nth-child(6n+5){--t:var(--t5)}
+.card:nth-child(6n){--t:var(--t6)}`;
 document.head.appendChild(s);
 })();
 window.hub=function(code){
@@ -93,13 +97,14 @@ css.textContent=`
 body{height:auto!important;min-height:100dvh;overflow:auto!important;padding-bottom:24px!important}
 #stage{flex:none!important;min-height:min(105vw,500px)!important;flex-direction:column!important;width:100%!important;max-width:460px!important}
 #stage>svg{height:auto!important;aspect-ratio:1;width:100%!important}
-body #stage{${page==='uno'?'background:radial-gradient(ellipse at 50% 40%,#5a3fa8,#241752 75%)!important;border:4px solid #d39a5b!important;border-radius:28px!important;min-height:440px!important;box-shadow:0 12px 24px #0009!important':''}}
-.roll{font-size:22px;padding:10px 44px;margin-top:12px;background:linear-gradient(#ffe27a,#f0a81c)!important;color:#3b2200!important}
+body #stage{${page==='uno'?'background:none!important;border:0!important;box-shadow:none!important':''}}
+.roll{font-size:22px;padding:10px 44px;margin-top:12px;background:var(--p1)!important;color:#fff!important}
 .roll:disabled{opacity:.4}
 button{min-height:42px}
+${page==='connect4'?'#stage>svg>rect:first-child{display:none}':''}
 .pill::before{content:'🦊';font-size:24px;margin-right:6px}.pill+.pill::before{content:'🐼'}
-.info{position:fixed;top:8px;right:10px;width:42px;border-radius:50%;z-index:25;font-size:20px}
-.sheet{position:fixed;inset:auto 0 0;background:#33265f;border-radius:24px 24px 0 0;padding:20px;z-index:60;box-shadow:0 -10px 30px #000a;font-size:17px;line-height:1.5;text-align:center}`;
+.info{position:fixed;top:8px;right:10px;width:36px;height:36px;padding:0;border-radius:50%;z-index:25;font-size:17px}
+.sheet{position:fixed;inset:auto 0 0;background:var(--card);border:1.5px solid var(--line);border-radius:24px 24px 0 0;padding:20px;z-index:60;font-size:17px;line-height:1.5;text-align:center}`;
 document.head.appendChild(css);
 // mode buttons sit under the title so they are never off screen
 const mode=document.getElementById('mAI'),st=document.getElementById('stage');
